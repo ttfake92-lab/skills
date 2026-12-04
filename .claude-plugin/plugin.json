@@ -11,6 +11,7 @@
     "./skills/claude-local-reset",
     "./skills/archival-fragments",
     "./skills/archival-fragments-lite",
-    "./skills/yyl-vertical-video"
+    "./skills/yyl-vertical-video",
+    "./skills/yyl-terrain-doc"
   ]
 }

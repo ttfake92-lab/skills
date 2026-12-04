@@ -36,6 +36,7 @@ npx skills@latest add ttfake92-lab/skills
 
 - **[yyl-vertical-video](./skills/yyl-vertical-video/SKILL.md)** — Script to 1080×1920 split-screen talking-head reels: animated graphics above, a speaker card with a pop-out cutout below, word-aligned captions, audio mixing, and QA. Includes references, scripts, and the film module. Requires the video-agent workspace dependencies listed in the skill, including `lighttrail`, `talking-head-reel`, and shared service scripts.
 
+- **[yyl-terrain-doc](./skills/yyl-terrain-doc/SKILL.md)** — Script to a 16:9 geography and history explainer in the style of "What if there were no Qinling Mountains" (3:56, 30 shots). One real 3D terrain (free AWS elevation data, rendered frame by frame with three.js) switches between a realistic relief model, a blue-green silk-scroll map and war-game markings, with effects like flattening a mountain range, highlighting a basin or sending a cold wave south. Real-world clips every 20–30 seconds, Breeze voiceover, Pexels and TikHub footage search, mixed to -14 LUFS. A setup wizard stores your own Breeze and TikHub keys locally (Pexels optional); AI video platforms are not preconfigured. Needs Python 3, Node 22+, ffmpeg and Chrome.
 - **[yyl-video-prompt](./skills/yyl-video-prompt/SKILL.md)** — Director-style AI video prompts. Picks a mode from the script's style, then splits any script, story, voiceover, or one-line idea into ready-to-submit segment prompts. Short-video mode has two styles, one-take and multi-shot, benchmarked on a viral short and a multi-shot narrative example; cinematic-drama mode handles slow, performance-driven scenes with an eight-dimension acting formula and FACS action units. Every segment covers reference-image binding, time-coded action, camera language, sound design, and hard constraints. Works with Seedance 2.0/2.5, Jimeng/Dreamina, LibTV, and more. Replaces `AI-video-prompt` and `mx-shell-prompt`.
 - **[yyl-remotion-video](./skills/yyl-remotion-video/SKILL.md)** — Build 16:9 Remotion video projects from scripts, articles, notes, or outlines. Creates frame-driven React/TypeScript animations, estimates duration without synthesizing audio, renders still checks, and exports mp4 with built-in themes plus a dark 3D luxury gallery template.
 - **[yyl-video-thumbnail](./skills/yyl-video-thumbnail/SKILL.md)** — Generate high-CTR video thumbnails for Bilibili, YouTube, and Douyin/TikTok. Uses pop-out technique: darkened original photo as base, yellow-highlighted title text, and cutout subject overlaid at full brightness. Ships with three templates (popout poster, UI command panel, film-edit style) and auto-generates 16:9 / 4:3 / 3:4 ratios.
@@ -55,17 +56,19 @@ npx skills@latest add ttfake92-lab/skills
 
 ### New Skill
 
+- `yyl-terrain-doc` has been added: 3D-terrain geography and history explainers, packaged from the film "What if there were no Qinling Mountains". After installing, run `python3 <skill>/scripts/setup.py` in your own terminal to add your Breeze and TikHub keys.
 - `claude-local-reset` has been added for macOS and Windows. It archives allowlisted Claude Desktop state, can rotate Claude Code local identity when asked, and writes an offline HTML receipt. It does not promise to lift an account restriction. Install it alone with `npx skills add ttfake92-lab/skills --skill claude-local-reset`.
 - `yyl-video-prompt` has been added. It merges `AI-video-prompt` and `mx-shell-prompt` into one skill with two modes, short-video and cinematic drama. The two older skills have been removed — if you installed them before, switch to `yyl-video-prompt`.
 - `archival-fragments` and `archival-fragments-lite` have been added — the Archival Fragments visual style, as a full end-to-end film pipeline and as a tool-agnostic style-and-method pack. Now discoverable via `npx skills@latest add ttfake92-lab/skills`.
 
 ### Skills Overview
 
-This repository includes eleven skills — seven for content creation, one for education/decision support, and three for system tools:
+This repository includes twelve skills — eight for content creation, one for education/decision support, and three for system tools:
 
 | Skill | What It Does | Best For |
 |------|--------------|----------|
 | `yyl-vertical-video` | Produces vertical split-screen talking-head reels with animated graphics, pop-out speaker cards, captions, audio mixing, and QA. | Knowledge and opinion reels in the video-agent workspace; requires the external dependencies listed in the skill. |
+| `yyl-terrain-doc` | Turns a script into a 3D-terrain explainer: real elevation data, silk-map and war-game looks, terrain effects, real-world inserts, Breeze voiceover, -14 LUFS mix. | "What if there were no X" films, geography-shapes-history, climate and military explainers. |
 | `yyl-video-prompt` | Turns scripts or ideas into segment-by-segment video prompts, choosing short-video or cinematic-drama mode from the script's style. | Seedance 2.0/2.5, Jimeng, multi-image reference, one-take and multi-shot shorts, performance-driven drama scenes. |
 | `yyl-remotion-video` | Turns scripts, articles, notes, or outlines into Remotion projects that can render mp4. | Frame-accurate explainers, product demos, command-line films, silent clips for post-production voiceover. |
 | `yyl-video-thumbnail` | Generates high-CTR video thumbnails with pop-out technique — darkened base, yellow keyword text, full-brightness cutout subject. | Bilibili, YouTube, Douyin/TikTok covers, AI tool demos, command-line film posters. |
@@ -80,6 +83,8 @@ This repository includes eleven skills — seven for content creation, one for e
 ### How To Choose
 
 Use **yyl-video-prompt** when your next step is generating footage with an AI video model. It first decides between short-video mode (one-take or multi-shot, short-platform pacing) and cinematic-drama mode (slow, performance-driven scenes), then writes each segment with reference-image roles, time-coded action, camera language, sound design, and hard constraints. It merges and replaces the former `AI-video-prompt` and `mx-shell-prompt`.
+
+Use **yyl-terrain-doc** when the story is about a place: why a mountain range, basin or pass shaped climate, war or history. Everything on screen is code-drawn over real terrain, so place names and numbers never have typos, and no AI generation credits are needed unless you choose to add AI clips.
 
 Use **yyl-remotion-video** when your next step is building a real Remotion project and exporting an mp4. It focuses on React/TypeScript implementation, timeline timing, frame-based animation, still-frame checks, and theme-driven video templates.
 
@@ -145,6 +150,7 @@ npx skills@latest add ttfake92-lab/skills
 
 - **[yyl-vertical-video](./skills/yyl-vertical-video/SKILL.md)** — 把口播脚本做成 1080×1920 竖屏分屏短视频：上方代码动效、下方人物出框卡片，包含字级字幕对齐、混音和质检。附参考说明、脚本与渲染模块；运行仍需 Skill 中列出的 video-agent 工作区依赖，包括 `lighttrail`、`talking-head-reel` 和共用服务脚本。
 
+- **[yyl-terrain-doc](./skills/yyl-terrain-doc/SKILL.md)** — 地形沙盘科普片，由《如果没有秦岭》（3 分 56 秒、30 镜）沉淀而来。给一份脚本，出一条 16:9 地理历史科普成片：画面是浏览器逐帧渲染的真实三维地形（AWS 免费高程数据 + three.js），同一块地形可以在写实沙盘、青绿绢本古地图、兵棋标注之间切换，支持「抹平山脉」「寒潮南下」「重点区域高亮」等演示；每 20–30 秒穿插实景，Breeze 配音，Pexels / TikHub 找素材，混音到 -14 LUFS。自带配置向导，把你自己的 Breeze、TikHub Key 存在本机（Pexels 可选）；不预配 AI 视频平台。需要 Python 3、Node 22+、ffmpeg 和 Chrome。
 - **[yyl-video-prompt](./skills/yyl-video-prompt/SKILL.md)** — 导演式 AI 视频提示词。先按脚本风格选档位，再把脚本、故事、口播稿或一句想法拆成能直接提交生成的分段提示词。短视频档分一镜到底和多分镜两种写法，以一条爆款短视频和一个多分镜叙事案例为标杆；电影精品档面向慢节奏的表演戏，用八维表演公式和 AU 面部编码。每段都写参考图绑定、秒级动作、镜头语言、声音设计和硬约束。适用 Seedance 2.0/2.5、即梦、LibTV 等。合并并取代了原来的 `AI-video-prompt` 和 `mx-shell-prompt`。
 - **[yyl-remotion-video](./skills/yyl-remotion-video/SKILL.md)** — Remotion 视频制作。把口播稿、文章、资料摘要或明确大纲做成 16:9、逐帧可控、可直接导出 mp4 的视频项目。内置三套主题和深色 3D 高端画廊模板，不在流程内合成音频，适合后期统一配音。
 - **[yyl-video-thumbnail](./skills/yyl-video-thumbnail/SKILL.md)** — 视频封面生成。用 pop-out 技法做 B站/YouTube/抖音高点击率封面：底层压暗原图保留环境、中层黄色关键词标题、顶层全亮抠图人物原位叠回。支持 popout 深色海报、ui 命令面板、paper 胶片编辑三套模板，自动输出 16:9/4:3/3:4 三种比例。
@@ -164,17 +170,19 @@ npx skills@latest add ttfake92-lab/skills
 
 ### 新增说明
 
+- 已新增 `yyl-terrain-doc`：三维地形地理历史科普片，由《如果没有秦岭》沉淀而来。安装后在自己的终端运行 `python3 <skill>/scripts/setup.py`，填入你自己的 Breeze 和 TikHub Key。
 - 已新增 `claude-local-reset`，支持 macOS 与 Windows。它归档白名单内的 Claude Desktop 本地状态，在明确要求时处理 Claude Code 本地身份，并生成离线 HTML 回执。不承诺解除账号限制。单独安装：`npx skills add ttfake92-lab/skills --skill claude-local-reset`。
 - 已新增 `yyl-video-prompt`：把 `AI-video-prompt` 和 `mx-shell-prompt` 合并成一个 Skill，分短视频和电影精品两个档位。两个旧 Skill 已从仓库下架，之前装过的话换成 `yyl-video-prompt` 即可。
 - 已新增 `archival-fragments`（档案剪贴风格短片全流程）和 `archival-fragments-lite`（同样的风格与方法，但不绑定工具，推荐大多数人用这个），并加入仓库 skill 清单。现在使用 `npx skills@latest add ttfake92-lab/skills` 时，可以和已有 skill 一起被发现与安装。
 
 ### Skills 概览
 
-这个仓库目前有 11 个 skills：7 个内容创作类 + 1 个教育决策类 + 3 个系统工具类。
+这个仓库目前有 12 个 skills：8 个内容创作类 + 1 个教育决策类 + 3 个系统工具类。
 
 | Skill | 做什么 | 适合场景 |
 |------|--------|----------|
 | `yyl-vertical-video` | 脚本到竖屏分屏口播：代码动效、人物出框、字幕、混音与质检。 | video-agent 工作区中的知识 / 观点短视频；需另备 Skill 列出的外部依赖。 |
+| `yyl-terrain-doc` | 脚本到三维地形科普片：真实高程、青绿古地图与兵棋两种画风、地形演示、实景穿插、Breeze 配音、-14 LUFS 混音。 | 「如果没有 X」、地理决定历史、气候与战争科普。 |
 | `yyl-video-prompt` | 把脚本或想法拆成逐段可提交的视频提示词，按脚本风格自动选短视频档或电影精品档。 | Seedance 2.0/2.5、即梦、多图参考、一镜到底和多分镜短视频、靠表演推进的剧情戏。 |
 | `yyl-remotion-video` | 把口播稿、文章、资料摘要或明确大纲做成可渲染 mp4 的 Remotion 项目。 | 逐帧可控讲解视频、产品 demo、命令行电影、后期统一配音的视频片段。 |
 | `yyl-video-thumbnail` | 用 pop-out 技法生成视频封面：压暗原图 + 黄色关键词 + 全亮抠图人物。 | B站/YouTube/抖音封面、AI 工具 demo 封面、命令行电影海报。 |
@@ -189,6 +197,8 @@ npx skills@latest add ttfake92-lab/skills
 ### 怎么选择
 
 如果你的下一步是用 AI 视频模型生成画面，用 **yyl-video-prompt**。它先判断走短视频档（一镜到底或多分镜，短视频平台的节奏）还是电影精品档（慢节奏、靠表演推进），再逐段写好参考图绑定、秒级动作、镜头语言、声音设计和硬约束。它合并并取代了原来的 `AI-video-prompt` 和 `mx-shell-prompt`。
+
+如果你的片子讲的是一个地方——一座山、一个盆地、一道关口怎么影响了气候、战争和历史，用 **yyl-terrain-doc**。画面上的字全是代码画在真实地形上的，地名和数字零错字；除非你自己选择加 AI 实景，否则不花生成积分。
 
 如果你的下一步是生成一个真实的 Remotion 工程并导出 mp4，用 **yyl-remotion-video**。它关注的是 React / TypeScript 实现、时间轴、逐帧动画、检查帧和主题模板。
 

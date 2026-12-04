@@ -1,0 +1,15 @@
+{
+ "_说明": "scripts/build_mix.py 读这份。时间单位秒。cues 是画面事件的音效点；beds 是代码生成的天气底噪；inserts 是实景镜头自带的同期声。",
+ "duration": 24,
+ "version": "v1",
+ "music": {"file": "audio/music/your-track.wav", "start": 0, "gain_db": -9, "fade_in": 0.8, "fade_out": 3.2, "duck": true},
+ "cues": [
+  [0.0, "assets/sound/low-whoosh.wav", -8, "俯冲穿云"],
+  [5.0, "assets/sound/quake.wav", -4, "秦岭被抹平"],
+  [6.0, "assets/sound/brush.wav", -2, "如果没有秦岭 落笔"],
+  [15.2, "assets/sound/chess-piece.wav", -6, "秦 棋子落下"],
+  [20.0, "assets/sound/stamp.wav", -4, "印章"]
+ ],
+ "beds": [[4.2, 8.2, "wind", -14]],
+ "inserts": []
+}
