@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>如果没有秦岭</title>
+<style>
+@font-face{font-family:Serif;src:url(../assets/fonts/NotoSerifSC[wght].ttf)}
+@font-face{font-family:Sans;src:url(../assets/fonts/NotoSansSC[wght].ttf)}
+@font-face{font-family:Brush;src:url(../assets/fonts/MaShanZheng-Regular.ttf)}
+html,body{margin:0;background:#000}canvas{display:block;max-width:100vw;height:auto}
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js" } }</script>
+</head>
+<body>
+<script type="module">
+// Frame contract (tools/capture.mjs): READY, renderFrame(i), captureFrame(i). Every frame is a pure function of i.
+// Finish per scene: sun key + sky fill on every realistic shot (form, time of day); aerial haze on aerials (distance);
+// drifting cloud shadows (secondary motion on held aerials); particles only where the story has weather; filmic tone
+// on the realistic layer only (the silk layer keeps exact pigment colours); grain + vignette everywhere; no DOF, no
+// bloom, no motion blur (maps and type must stay sharp).
+import * as THREE from 'three';
+import { VO } from './vo.js';
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1920, H = +q.get('h') || 1080, FPS = 30, S = W / 1920;
+const DURATION = 236.0, FRAMES = Math.round(DURATION * FPS);
+
+// ---------------- geography ----------------
+const RAD = Math.PI / 180;
+const mercY = lat => (1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2 * 32768;   // z7 pixel units
+const UX = 100 / 22.5, UZ = 100 / 2048, MY0 = mercY(33);
+const KMU = 100 / (22.5 * 111.32 * Math.cos(32 * RAD));
+const X = lon => (lon - 107) * UX, Z = lat => (mercY(lat) - MY0) * UZ;
+
+function xhr(url, type) { return new Promise((res, rej) => { const r = new XMLHttpRequest(); r.open('GET', url);
+  r.responseType = type; r.onload = () => res(r.response); r.onerror = rej; r.send(); }); }
+async function loadDem(name) {
+  const meta = await xhr(`../assets/${name}.json`, 'json');
+  const data = new Float32Array(await xhr(`../assets/${name}.f32`, 'arraybuffer'));
+  return { meta, data, N: meta.size };
+}
+const WIDE = await loadDem('dem'), FINE = await loadDem('dem9');
+function sample(D, lon, lat) {
+  const m = D.meta, u = (lon - m.lon0) / (m.lon1 - m.lon0), v = (mercY(lat) - m.ytile0) / (m.ytile1 - m.ytile0);
+  if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+  const N = D.N, x = u * (N - 1), y = v * (N - 1), x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1);
+  const fx = x - x0, fy = y - y0, d = D.data;
+  return (d[y0 * N + x0] * (1 - fx) + d[y0 * N + x1] * fx) * (1 - fy) + (d[y1 * N + x0] * (1 - fx) + d[y1 * N + x1] * fx) * fy;
+}
+const elevAt = (lon, lat) => Math.max(0, sample(FINE, lon, lat) ?? sample(WIDE, lon, lat) ?? 0);
+
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const flatMask = (lon, lat) => sstep(31.0, 31.8, lat) * (1 - sstep(34.6, 35.3, lat)) * sstep(102.8, 103.8, lon) * (1 - sstep(111.6, 112.6, lon));
+const U = { exag: 9, flat: 0 };
+const yAt = (lon, lat) => elevAt(lon, lat) / 1000 * KMU * U.exag * (1 - U.flat * flatMask(lon, lat));
+const W3 = (lon, lat, lift = 0) => new THREE.Vector3(X(lon), yAt(lon, lat) + lift, Z(lat));
+
+// ---------------- terrain meshes ----------------
+function buildMesh(D) {
+  const m = D.meta, N = D.N;
+  const pos = new Float32Array(N * N * 3), el = new Float32Array(N * N);
+  for (let iy = 0; iy < N; iy++) for (let ix = 0; ix < N; ix++) {
+    const k = iy * N + ix, lon = m.lon0 + ix / (N - 1) * (m.lon1 - m.lon0), py = m.ytile0 + iy / (N - 1) * (m.ytile1 - m.ytile0);
+    pos[k * 3] = X(lon); pos[k * 3 + 2] = (py - MY0) * UZ; el[k] = D.data[k];
+  }
+  const idx = new Uint32Array((N - 1) * (N - 1) * 6); let p = 0;
+  for (let iy = 0; iy < N - 1; iy++) for (let ix = 0; ix < N - 1; ix++) {
+    const a = iy * N + ix, b = a + 1, c = a + N, d = c + 1; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('elev', new THREE.BufferAttribute(el, 1));
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 400);
+  return g;
+}
+const uni = {
+  exag: { value: 9 }, flatAmt: { value: 0 }, camPos: { value: new THREE.Vector3() }, time: { value: 0 },
+  paint: { value: 0 }, paintC: { value: new THREE.Vector2(0, 0) }, frost: { value: 0 }, summer: { value: 0 },
+  desert: { value: 0 }, glow: { value: 0 }, haze: { value: .01 }, dim: { value: 0 }, sunWarm: { value: 0 },
+  shu: { value: 0 }, wei: { value: 0 }, wu: { value: 0 }, ridge: { value: 0 }, basinHL: { value: 0 },
+  UX: { value: UX }, UZ: { value: UZ }, MY0: { value: MY0 }, KMU: { value: KMU },
+};
+const VERT = `
+  attribute float elev; uniform float exag, flatAmt, UX, UZ, MY0, KMU;
+  varying float e; varying vec3 vW; varying vec2 ll;
+  void main(){
+    float lon = position.x / UX + 107.0;
+    float py = position.z / UZ + MY0;
+    float lat = degrees(atan(sinh(3.14159265 * (1.0 - 2.0 * py / 32768.0))));
+    ll = vec2(lon, lat); e = elev;
+    float m = smoothstep(31.0,31.8,lat)*(1.0-smoothstep(34.6,35.3,lat))*smoothstep(102.8,103.8,lon)*(1.0-smoothstep(111.6,112.6,lon));
+    vec3 p = position; p.y = max(elev, 0.0) / 1000.0 * KMU * exag * (1.0 - flatAmt * m);
+    vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+const FRAG = `
+  uniform vec3 camPos; uniform vec2 paintC;
+  uniform float time, paint, frost, summer, desert, glow, haze, dim, sunWarm, flatAmt, shu, wei, wu, ridge, basinHL;
+  varying float e; varying vec3 vW; varying vec2 ll;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+  float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+  float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*noise(p); p*=2.03; a*=.5; } return s; }
+  vec3 aces(vec3 x){ return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14), 0., 1.); }
+  vec3 hyps(float e){
+    vec3 c = mix(vec3(.30,.42,.20), vec3(.37,.48,.25), smoothstep(0.,500.,e));
+    c = mix(c, vec3(.43,.44,.27), smoothstep(500.,1300.,e));
+    c = mix(c, vec3(.55,.47,.34), smoothstep(1300.,2600.,e));
+    c = mix(c, vec3(.60,.57,.53), smoothstep(2600.,4200.,e));
+    c = mix(c, vec3(.93,.94,.96), smoothstep(4700.,5500.,e));
+    return c; }
+  float inBasin(vec2 ll){ vec2 d = (ll - vec2(105.0, 30.35)) / vec2(2.5, 1.55); return 1.0 - smoothstep(.65, 1.05, length(d)); }
+  void main(){
+    vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (n.y < 0.) n = -n;
+    float lon = ll.x, lat = ll.y;
+    vec3 sunD = normalize(mix(vec3(-.55,.62,.55), vec3(-.75,.38,.35), sunWarm));
+    float sun = max(dot(n, sunD), 0.), sky = .5 + .5*n.y;
+    vec3 base = e < 1. ? vec3(.12,.24,.34) : hyps(e);
+    base = mix(base, base*vec3(.86,1.10,.80), summer*(1.-smoothstep(1500.,3500.,e)));
+    float north = smoothstep(33.9, 34.5, lat + (fbm(ll*3.0)-.5)*.5);
+    float fr = frost * clamp(north*(.55+.45*smoothstep(300.,1500.,e)) + smoothstep(2600.,3400.,e)*.8, 0., 1.);
+    base = mix(base, vec3(.87,.90,.94)*(.85+.15*n.y), fr*.92);
+    float bas = inBasin(ll) * (1. - smoothstep(700., 1300., e));
+    base = mix(base, base*vec3(.95,1.15,.85), bas*.45);
+    float dz = desert * (1. - smoothstep(1800., 3200., e));
+    vec3 sand = mix(vec3(.78,.66,.45), vec3(.70,.56,.38), fbm(ll*9.));
+    base = mix(base, sand, dz*.9);
+    float cs = smoothstep(.52, .72, fbm(vW.xz*.09 + time*vec2(.16,.07)));
+    vec3 col = base * (.24*sky + 1.25*sun*(1.-.45*cs)) * mix(vec3(1.05,1.0,.93), vec3(1.15,.97,.82), sunWarm);
+    col += glow * bas * vec3(.55,.38,.12) * (.6 + .4*fbm(ll*14. + time*.2));
+    float rid = ridge * smoothstep(1400., 2500., e) * (1. - smoothstep(.0, .55, abs(lat-33.85)));
+    col = mix(col, vec3(1.0,.86,.55), rid*.5);
+    float d = length(vW - camPos);
+    col = mix(col, mix(vec3(.74,.80,.86), vec3(.86,.80,.70), sunWarm), clamp(1. - exp(-d*haze), 0., .7));
+    col = aces(col * 1.02);
+    vec3 silk = vec3(.88,.81,.66) - (noise(vW.xz*vec2(90.,6.))*.04 + noise(vW.xz*vec2(7.,90.))*.03 + fbm(vW.xz*.6)*.07);
+    float sh = dot(n, normalize(vec3(-.6,.7,-.35)));
+    float mm = smoothstep(450., 1400., e);
+    vec3 pig = mix(vec3(.27,.53,.43), vec3(.16,.33,.48), smoothstep(1800., 3600., e));
+    float wash = mm * (.55 + .45*smoothstep(-.1,.5,-sh+.35));
+    vec3 pc = mix(silk, pig*(.9+.3*noise(vW.xz*25.)), clamp(wash,0.,.9));
+    pc = mix(pc, vec3(.74,.60,.40), (1.-mm)*smoothstep(250.,700.,e)*.35);
+    float ink = smoothstep(.25,.6,1.-n.y) * smoothstep(.0,.6,-sh+.2) * (.6+.6*noise(vW.xz*vec2(60.,24.)));
+    pc = mix(pc, vec3(.13,.12,.10), clamp(ink,0.,.7));
+    if (e < 1.) pc = mix(silk, vec3(.55,.62,.58), .5);
+    float edgeN = (fbm(ll*2.2)-.5)*.9;
+    float weiA = smoothstep(33.6, 34.3, lat + edgeN);
+    float wuA = smoothstep(110.2, 111.2, lon + edgeN) * (1.-smoothstep(31.8,32.6,lat + edgeN));
+    float shuA = clamp(max(inBasin(ll)*1.2, (1.-smoothstep(33.2,33.7,lat))*smoothstep(102.5,103.5,lon)*(1.-smoothstep(109.,110.,lon))), 0., 1.) * (1.-wuA);
+    pc = mix(pc, pc*vec3(1.15,.62,.50), shu*shuA*.45);
+    pc = mix(pc, pc*vec3(.62,.75,1.10), wei*weiA*.45);
+    pc = mix(pc, pc*vec3(.70,1.05,.85), wu*wuA*.45);
+    float dist = length(vW.xz - paintC) / 60.;
+    float pm = smoothstep(0., .12, paint*1.35 - dist - (fbm(vW.xz*.35)-.5)*.35);
+    vec3 c = mix(col, pc, pm);
+    vec2 bd = (ll - vec2(105.6, 30.1)) / vec2(3.3, 2.1); float bz = (1. - smoothstep(.8, 1.0, length(bd))) * (1. - smoothstep(650., 1000., e));
+    float band = smoothstep(.08, .45, bz) * (1. - smoothstep(.45, .85, bz));
+    float pulse = .85 + .15*sin(time*2.4);
+    c = mix(c, c*1.18 + vec3(.10,.08,.0), basinHL * smoothstep(.4,.9,bz) * .75 * (1. - .75*paint));
+    c = mix(c, vec3(1.0,.82,.32), basinHL * band * .85 * pulse);
+    c = mix(c, c*vec3(.8,.85,.9), dim);
+    gl_FragColor = vec4(c, 1.);
+  }`;
+const mat = new THREE.ShaderMaterial({ uniforms: uni, vertexShader: VERT, fragmentShader: FRAG });
+const wideMesh = new THREE.Mesh(buildMesh(WIDE), mat), fineMesh = new THREE.Mesh(buildMesh(FINE), mat);
+wideMesh.frustumCulled = fineMesh.frustumCulled = false;
+const scene = new THREE.Scene(); scene.add(wideMesh); scene.add(fineMesh);
+const cam = new THREE.PerspectiveCamera(32, W / H, .05, 800);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.setClearColor(0, 0);
+
+// ---------------- 2D compositor and drawing kit ----------------
+const out = document.createElement('canvas'); out.width = W; out.height = H; document.body.appendChild(out);
+const g = out.getContext('2d');
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const ease = x => { x = clamp01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const eo = x => 1 - Math.pow(1 - clamp01(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const win = (t, a, b, f = .5) => clamp01((t - a) / f) * clamp01((b - t) / f);
+function proj(lon, lat, lift = .05) { const p = W3(lon, lat, lift).project(cam); return [(p.x * .5 + .5) * W, (-p.y * .5 + .5) * H, p.z]; }
+function rng(seed) { let s = seed % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+let INK = 0;
+const mixc = (a, b, t) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`;
+
+function text(str, x, y, o = {}) {
+  if (!str || (o.alpha ?? 1) <= 0) return; g.save(); g.globalAlpha = o.alpha ?? 1;
+  g.font = `${o.weight || 600} ${(o.size || 34) * S}px ${o.font || 'Sans'}`; g.textAlign = o.align || 'center'; g.textBaseline = 'middle';
+  g.letterSpacing = `${(o.letter || 0) * S}px`;
+  if (o.halo) { g.lineJoin = 'round'; g.lineWidth = o.halo * S; g.strokeStyle = o.haloColor || 'rgba(0,0,0,.35)'; g.strokeText(str, x, y); }
+  if (o.shadow) { g.shadowColor = o.shadow; g.shadowBlur = (o.blur || 14) * S; }
+  g.fillStyle = o.color || '#fff'; g.fillText(str, x, y); g.restore();
+}
+function vtext(str, x, y, o = {}) { const sz = (o.size || 40) * S; [...str].forEach((ch, i) => text(ch, x, y + i * sz * 1.1, o)); }
+function pin(name, lon, lat, a, sub, side = 1) {
+  if (a <= 0) return; const [x, y, z] = proj(lon, lat, .03); if (z > 1) return;
+  g.save(); g.globalAlpha = a;
+  if (INK < .5) {
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 5 * S, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5 * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 44 * S * eo(a)); g.stroke();
+    g.restore();
+    text(name, x, y - 66 * S, { size: 32, weight: 600, alpha: a, shadow: 'rgba(0,0,0,.6)' });
+    if (sub) text(sub, x, y - 100 * S, { size: 20, weight: 500, letter: 3, alpha: a, color: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.7)' });
+  } else {
+    g.strokeStyle = '#2a2018'; g.lineWidth = 2.2 * S; g.beginPath(); g.arc(x, y, 7 * S, 0, 7); g.stroke();
+    g.restore();
+    vtext(name, x + side * 30 * S, y - 10 * S, { size: 32, font: 'Serif', weight: 700, alpha: a, color: '#241c14', halo: 6, haloColor: 'rgba(240,228,200,.6)' });
+    if (sub) vtext(sub, x + side * 64 * S, y - 6 * S, { size: 20, font: 'Serif', weight: 600, alpha: a, color: '#5a1810' });
+  }
+}
+function route(pts, p, o = {}) {
+  if (p <= 0) return; const sc = pts.map(([lo, la]) => proj(lo, la, o.lift ?? .06));
+  let L = 0; const seg = []; for (let i = 1; i < sc.length; i++) { const d = Math.hypot(sc[i][0] - sc[i - 1][0], sc[i][1] - sc[i - 1][1]); seg.push(d); L += d; }
+  let want = L * clamp01(p), acc = 0; const drawn = [sc[0]];
+  for (let i = 1; i < sc.length; i++) { if (acc + seg[i - 1] >= want) { const f = (want - acc) / (seg[i - 1] || 1);
+      drawn.push([lerp(sc[i - 1][0], sc[i][0], f), lerp(sc[i - 1][1], sc[i][1], f)]); break; } acc += seg[i - 1]; drawn.push(sc[i]); }
+  g.save(); g.globalAlpha = o.alpha ?? 1; g.strokeStyle = o.color || '#c0392b'; g.lineWidth = (o.w || 5) * S; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (o.dash) g.setLineDash(o.dash.map(d => d * S)); if (o.glow) { g.shadowColor = o.color; g.shadowBlur = o.glow * S; }
+  g.beginPath(); drawn.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+  if (o.head !== false && drawn.length > 1) { const [ax, ay] = drawn[drawn.length - 1], [px, py] = drawn[drawn.length - 2];
+    const an = Math.atan2(ay - py, ax - px), hs = (o.hs || 1) * S; g.setLineDash([]); g.translate(ax, ay); g.rotate(an); g.fillStyle = o.color || '#c0392b';
+    g.beginPath(); g.moveTo(18 * hs, 0); g.lineTo(-12 * hs, -13 * hs); g.lineTo(-12 * hs, 13 * hs); g.closePath(); g.fill(); }
+  g.restore();
+}
+function token(ch, lon, lat, color, a, o = {}) {
+  if (a <= 0) return; const [x, y, z] = proj(lon, lat, .1); if (z > 1) return; const sz = (o.size || 54) * S * (o.pop ? lerp(1.5, 1, eo(a)) : 1);
+  g.save(); g.globalAlpha = clamp01(a);
+  if (INK > .5) { g.fillStyle = 'rgba(244,234,210,.94)'; g.beginPath(); g.arc(x, y, sz * .62, 0, 7); g.fill(); g.strokeStyle = color; g.lineWidth = 3.4 * S; g.stroke(); }
+  else { g.fillStyle = 'rgba(10,14,20,.62)'; g.strokeStyle = color; g.lineWidth = 3 * S; g.shadowColor = color; g.shadowBlur = 18 * S;
+    g.beginPath(); g.arc(x, y, sz * .62, 0, 7); g.fill(); g.stroke(); }
+  g.restore();
+  text(ch, x, y + 1 * S, { size: sz / S * .62, font: 'Serif', weight: 800, color: INK > .5 ? color : '#fff', alpha: clamp01(a) });
+}
+function cross(lon, lat, a, name) {
+  if (a <= 0) return; const [x, y, z] = proj(lon, lat, .1); if (z > 1) return; const r = 15 * S * lerp(1.6, 1, eo(a));
+  g.save(); g.globalAlpha = clamp01(a); g.strokeStyle = INK > .5 ? '#a5241a' : '#ff5a4a'; g.lineWidth = 5 * S; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); g.restore();
+  if (name) text(name, x + 28 * S, y, { size: 26, weight: 700, align: 'left', font: INK > .5 ? 'Serif' : 'Sans', color: INK > .5 ? '#5a1810' : '#ffd2cc', alpha: a, halo: INK > .5 ? 6 : 0, haloColor: 'rgba(240,228,200,.7)', shadow: INK > .5 ? null : 'rgba(0,0,0,.7)' });
+}
+function seal(str, x, y, a, size = 92) {
+  if (a <= 0) return; const s = size * S * lerp(1.25, 1, eo(a)); g.save(); g.globalAlpha = clamp01(a * 1.4);
+  g.fillStyle = '#b3261e'; g.fillRect(x - s / 2, y - s / 2, s, s); g.restore(); const ch = [...str];
+  const f = s * .36 / S; [[1, -1, -1], [0, 1, -1], [3, -1, 1], [2, 1, 1]].forEach(([i, cx, cy]) => text(ch[i], x + cx * s * .22, y + cy * s * .22, { size: f, font: 'Serif', weight: 800, color: '#f6e9cf', alpha: clamp01(a * 1.4) }));
+}
+
+// ---------------- subtitles ----------------
+const SUBS = [];
+for (const v of VO) {
+  const parts = v.text.match(/[^，。？！；、]+[，。？！；、]?/g) || [v.text];
+  const chunks = []; let cur = '';
+  for (const p of parts) { if ((cur + p).replace(/[，。？！；、“”]/g, '').length > 18 && cur) { chunks.push(cur); cur = p; } else cur += p; }
+  if (cur) chunks.push(cur);
+  const total = chunks.reduce((s, c) => s + c.length, 0); let t = v.t;
+  for (const c of chunks) { const d = v.d * c.length / total; SUBS.push({ t0: t, t1: t + d, s: c.replace(/[，。；、]$/, '') }); t += d; }
+}
+function subtitle(t) {
+  const s = SUBS.find(x => t >= x.t0 && t < x.t1 + .1); if (!s) return;
+  const a = clamp01((t - s.t0) / .1);
+  if (INK > .5) text(s.s, W / 2, H - 80 * S, { size: 46, weight: 700, font: 'Serif', color: '#21190f', letter: 2, alpha: a, halo: 12, haloColor: 'rgba(240,228,200,.8)' });
+  else text(s.s, W / 2, H - 80 * S, { size: 46, weight: 600, color: '#fff', letter: 2, alpha: a, shadow: 'rgba(0,0,0,.9)', blur: 14, halo: 6, haloColor: 'rgba(0,0,0,.3)' });
+}
+
+// ---------------- shots ----------------
+const P = (lon, lat, h) => [lon, lat, h];
+const SH = [];
+const shot = (t0, t1, o) => SH.push({ t0, t1, ...o });
+shot(0, 3.0, { from: P(106.0, 24.6, 80), to: P(106.0, 26.4, 44), at0: [106.3, 32.2], at1: [106.4, 32.6], fov: 38, mesh: 'fine', ov: 'dive', fx: u => ({ basinHL: ease((u - .45) / .4) }) });
+shot(3.0, 6.45, { from: P(106.0, 26.4, 44), to: P(106.0, 26.0, 48), at0: [106.4, 32.6], at1: [106.4, 32.6], fov: 38, mesh: 'fine', ov: 'flat1', fx: u => ({ flat: ease(u / .55), basinHL: 1 - ease((u - .5) / .4) }) });
+shot(6.45, 14.0, { from: P(103.2, 30.2, 2.2), to: P(104.4, 30.0, 2.2), at0: [104.6, 31.3], at1: [105.4, 31.2], fov: 40, mesh: 'fine', ov: 'chengdu', fx: () => ({ sunWarm: .7, haze: .012, glow: .25 }) });
+shot(14.0, 21.6, { from: P(104.4, 29.9, 2.6), to: P(104.4, 29.5, 4.2), at0: [105.3, 31.4], at1: [105.4, 31.6], fov: 40, mesh: 'fine', ov: 'desert', fx: u => ({ flat: ease(u / .4), desert: ease((u - .2) / .5), frost: ease((u - .6) / .4) * .7, sunWarm: .3, haze: .02 }) });
+shot(22.3, 27.0, { from: P(106.7, 22.0, 72), to: P(106.8, 24.0, 54), at0: [106.7, 32.0], at1: [106.9, 32.6], fov: 34, mesh: 'wide', ov: 'map', fx: u => ({ ridge: ease((u - .3) / .5), haze: .004, basinHL: ease((u - .1) / .3) }) });
+shot(27.0, 32.8, { from: P(103.8, 31.4, 7.5), to: P(110.6, 31.6, 7.5), at0: [104.8, 33.9], at1: [111.6, 33.9], fov: 34, mesh: 'fine', ov: 'wall', fx: () => ({ ridge: .6, haze: .006 }) });
+shot(32.8, 36.5, { from: P(108.3, 29.8, 88), to: P(108.3, 30.6, 74), at0: [108.3, 37.2], at1: [108.3, 36.0], fov: 36, mesh: 'wide', ov: 'coldsouth', fx: u => ({ frost: ease(u * 1.1), haze: .004 }) });
+shot(39.8, 44.3, { from: P(108.1, 31.0, 13), to: P(108.1, 31.5, 10.5), at0: [108.1, 35.0], at1: [108.1, 34.7], fov: 40, mesh: 'fine', ov: 'wallhit', fx: () => ({ frost: 1, haze: .02 }) });
+shot(49.3, 54.5, { from: P(106.0, 27.3, 9), to: P(106.3, 29.4, 6.5), at0: [106.4, 32.4], at1: [106.6, 33.6], fov: 38, mesh: 'fine', ov: 'monsoon', fx: u => ({ frost: 1 - ease(u / .3), summer: ease(u / .4), sunWarm: .2, haze: .012, basinHL: ease((u - .6) / .3) }) });
+shot(61.2, 65.1, { from: P(115.5, 33.4, 8), to: P(115.2, 33.4, 8), at0: [107, 33.4], at1: [107, 33.4], fov: 30, mesh: 'wide', ov: 'section', fx: () => ({ frost: .5, haze: .006, dim: .35 }) });
+shot(65.1, 74.0, { from: P(105.9, 25.6, 18), to: P(105.9, 26.5, 16), at0: [106.4, 33.4], at1: [106.4, 33.4], fov: 34, mesh: 'wide', ov: 'twocities', fx: u => ({ frost: 1, haze: .005, basinHL: ease((u - .45) / .25) }) });
+shot(77.5, 82.8, { from: P(105.2, 28.6, 26), to: P(105.2, 29.3, 15), at0: [105.1, 30.6], at1: [105.1, 30.8], fov: 36, mesh: 'wide', ov: 'tianfu', fx: u => ({ glow: ease((u - .35) / .4) * .9, summer: .5, sunWarm: .5, haze: .006 }) });
+shot(86.6, 92.1, { from: P(106.2, 31.6, 13), to: P(108.6, 31.9, 12), at0: [107.2, 33.9], at1: [107.9, 33.9], fov: 34, mesh: 'fine', ov: 'bend', fx: u => ({ paint: ease((u - .05) / .55), paintC: [107.3, 33.9], haze: .01 }) });
+shot(92.1, 95.6, { from: P(106.0, 25.2, 46), to: P(105.8, 26.4, 34), at0: [106.0, 33.2], at1: [105.8, 32.2], fov: 38, mesh: 'wide', ov: 'cavalry', fx: u => ({ paint: 1, flat: ease((u - .05) / .3) }) });
+shot(100.6, 109.0, { from: P(107.0, 26.8, 34), to: P(107.0, 27.6, 30), at0: [106.1, 31.5], at1: [106.3, 31.7], fov: 36, mesh: 'wide', ov: 'qin1', fx: u => ({ paint: 1, basinHL: ease((u - .3) / .2) }) });
+shot(111.2, 116.9, { from: P(108.6, 27.5, 32), to: P(111.6, 28.6, 32), at0: [109.5, 33.6], at1: [112.8, 34.6], fov: 40, mesh: 'wide', ov: 'qin2', fx: () => ({ paint: 1 }) });
+shot(116.9, 120.0, { from: P(107.3, 30.2, 14), to: P(107.2, 31.2, 7), at0: [107.5, 33.4], at1: [107.3, 33.4], fov: 36, mesh: 'fine', ov: 'liubang', fx: () => ({ paint: 1 }) });
+shot(123.2, 129.8, { from: P(107.0, 31.9, 15), to: P(106.9, 32.3, 13), at0: [107.25, 33.5], at1: [107.15, 33.6], fov: 34, mesh: 'fine', ov: 'chencang', fx: () => ({ paint: 1 }) });
+shot(129.8, 140.7, { from: P(107.0, 31.9, 15), to: P(107.0, 31.6, 16), at0: [107.0, 33.65], at1: [107.0, 33.6], fov: 32, mesh: 'fine', ov: 'whatifhan', fx: u => ({ paint: 1, flat: ease((u - .05) / .12) * (1 - ease((u - .8) / .15)) }) });
+shot(140.7, 146.5, { from: P(108.5, 21.6, 70), to: P(108.5, 22.6, 62), at0: [108.5, 31.8], at1: [108.5, 32.0], fov: 34, mesh: 'wide', ov: 'tk', fx: u => ({ paint: 1, shu: ease((u - .1) / .3), wei: ease((u - .1) / .3), wu: ease((u - .1) / .3) }) });
+shot(155.5, 161.3, { from: P(105.2, 30.6, 9), to: P(105.5, 31.3, 8), at0: [105.6, 32.2], at1: [105.8, 32.6], fov: 40, mesh: 'fine', ov: 'shudao', fx: () => ({ paint: 1 }) });
+shot(160.5, 168.6, { from: P(108.3, 29.6, 18), to: P(107.2, 29.8, 16), at0: [107.6, 33.0], at1: [107.0, 33.0], fov: 36, mesh: 'fine', ov: 'gates', fx: () => ({ paint: 1 }) });
+shot(176.0, 180.1, { from: P(107.0, 30.4, 15), to: P(106.3, 30.9, 15), at0: [106.3, 33.6], at1: [105.8, 33.8], fov: 36, mesh: 'fine', ov: 'northern', fx: () => ({ paint: 1 }) });
+shot(180.1, 188.7, { from: P(108.5, 30.0, 20), to: P(110.0, 19.5, 85), at0: [108.0, 32.2], at1: [110.0, 31.0], fov: 34, mesh: 'wide', ov: 'three', fx: () => ({ paint: 1, shu: 1, wei: 1, wu: 1 }) });
+shot(192.0, 196.0, { from: P(110.6, 30.0, 26), to: P(107.2, 28.2, 26), at0: [108.4, 33.4], at1: [106.0, 31.8], fov: 36, mesh: 'wide', ov: 'xuanzong', fx: () => ({ paint: 1 }) });
+shot(196.0, 198.0, { from: P(113.5, 26.5, 30), to: P(109.5, 25.8, 30), at0: [113.0, 30.6], at1: [107.5, 30.2], fov: 38, mesh: 'wide', ov: 'westward', fx: u => ({ paint: 1 - ease(u / .45), paintC: [118, 30.5], haze: .005 }) });
+shot(206.5, 209.5, { from: P(102.6, 28.0, 20), to: P(106.0, 26.6, 20), at0: [105.4, 31.0], at1: [105.6, 31.0], fov: 36, mesh: 'wide', ov: 'fortress', fx: u => ({ ridge: ease(u / .4), glow: ease(u / .5) * .7, sunWarm: .6, haze: .006, basinHL: ease(u / .4) }) });
+shot(212.9, 220.0, { from: P(106.5, 31.6, 30), to: P(106.5, 31.6, 95), at0: [106.5, 32.0], at1: [106.5, 32.0], fov: 34, mesh: 'wide', ov: 'card', fx: u => ({ haze: .002, dim: ease(u) * .2 }) });
+shot(220.0, 229.6, { from: P(107.6, 31.3, 16), to: P(107.6, 31.5, 13), at0: [107.6, 33.7], at1: [107.6, 33.7], fov: 38, mesh: 'fine', ov: 'duel', fx: () => ({ haze: .012, sunWarm: .8 }) });
+shot(229.6, DURATION + 1, { from: P(107.6, 31.5, 13), to: P(107.6, 31.5, 12.4), at0: [107.6, 33.9], at1: [107.6, 33.9], fov: 38, mesh: 'fine', ov: 'title', fx: () => ({ haze: .012, sunWarm: .8 }) });
+window.SHOTS = SH.map(s => [s.t0, s.t1, s.ov]);
+
+// ---------------- overlays by shot ----------------
+const OV = {};
+OV.dive = (u) => {
+  const r = rng(5);
+  for (let k = 0; k < 26; k++) { const cx = r() * W, cy = r() * H, s = (200 + r() * 360) * S * (1 + u * 3.5);
+    const x = W / 2 + (cx - W / 2) * (1 + u * 2.6), y = H / 2 + (cy - H / 2) * (1 + u * 2.6);
+    const gr = g.createRadialGradient(x, y, 0, x, y, s); const a = .85 * (1 - ease(u * 1.25));
+    gr.addColorStop(0, `rgba(245,247,250,${a})`); gr.addColorStop(1, 'rgba(245,247,250,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  { const [bx, by, bz] = proj(105.1, 30.3, .1); if (bz < 1) text('四川盆地', bx, by, { size: 44, font: 'Serif', weight: 800, letter: 10, color: '#ffe7a8', alpha: eo((u - .55) / .25), shadow: 'rgba(0,0,0,.75)', blur: 16 }); }
+  text('秦岭', W / 2, H * .44, { size: 150, font: 'Serif', weight: 800, letter: 30, color: '#fff', alpha: win(u, .35, 1.2, .25), shadow: 'rgba(0,0,0,.5)', blur: 30 });
+};
+OV.flat1 = (u) => {
+  { const [bx, by, bz] = proj(105.1, 30.3, .1); if (bz < 1) text('四川盆地', bx, by, { size: 44, font: 'Serif', weight: 800, letter: 10, color: '#ffe7a8', alpha: 1 - eo((u - .45) / .2), shadow: 'rgba(0,0,0,.75)', blur: 16 }); }
+  text('如果没有秦岭', W / 2, H * .42, { size: 120, font: 'Brush', color: '#b3261e', alpha: eo((u - .45) / .2), halo: 14, haloColor: 'rgba(255,255,255,.55)' });
+  text('中国历史  可能会彻底重写', W / 2, H * .42 + 110 * S, { size: 34, font: 'Serif', weight: 600, letter: 8, color: '#fff', alpha: eo((u - .65) / .2), shadow: 'rgba(0,0,0,.8)' });
+};
+OV.chengdu = (u, t) => {
+  const r = rng(9); g.save(); g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 260; k++) { const lon = 103.6 + r() * 1.3, lat = 30.4 + r() * .6, gg = 170 + r() * 50, rr = 1 + r() * 2.5; const [x, y, z] = proj(lon, lat, .01); if (z > 1) continue;
+    const fl = .5 + .5 * Math.sin(t * 3 + k); g.fillStyle = `rgba(255,${gg},90,${.25 + .35 * fl})`; g.beginPath(); g.arc(x, y, rr * S, 0, 7); g.fill(); }
+  g.restore();
+  pin('成都', 104.07, 30.67, eo((u - .1) / .2), '火锅 · 盖碗茶 · 晒太阳');
+  text('成都平原', W * .78, H * .30, { size: 56, font: 'Serif', weight: 700, letter: 12, alpha: win(u, .25, .95, .15), shadow: 'rgba(0,0,0,.6)' });
+};
+OV.desert = (u, t) => {
+  const r = rng(13); g.save();
+  for (let k = 0; k < 420; k++) { const sp = .2 + r() * .8, x0 = r(), y0 = r(), a0 = r(), l0 = r(); const x = ((x0 * W + t * 260 * sp * S) % (W + 200)) - 100, y = y0 * H;
+    g.fillStyle = `rgba(214,182,128,${(.10 + a0 * .25) * ease((u - .15) / .4) * (1 - ease((u - .75) / .25) * .6)})`; g.fillRect(x, y, (14 + l0 * 50) * S, 1.5 * S); }
+  g.restore();
+  pin('成都', 104.07, 30.67, 1, null);
+  text('风沙肆虐的荒漠', W * .70, H * .30, { size: 50, font: 'Serif', weight: 700, letter: 6, color: '#f4e1bb', alpha: win(u, .32, .66, .08), shadow: 'rgba(60,30,0,.7)' });
+  text('天寒地冻的无人区', W * .70, H * .30, { size: 50, font: 'Serif', weight: 700, letter: 6, color: '#e4f1ff', alpha: win(u, .70, 1.1, .08), shadow: 'rgba(0,20,40,.7)' });
+};
+OV.map = (u) => {
+  pin('西安', 108.94, 34.34, eo((u - .45) / .2)); pin('成都', 104.07, 30.67, eo((u - .5) / .2));
+  const [x, y] = proj(107.0, 33.9, .6);
+  text('秦  岭', x, y - 60 * S, { size: 72, font: 'Serif', weight: 800, letter: 10, alpha: eo((u - .45) / .25), shadow: 'rgba(0,0,0,.6)', blur: 20 });
+  const [bx, by] = proj(105.2, 30.2, .1);
+  text('四川盆地', bx, by - 10 * S, { size: 44, font: 'Serif', weight: 800, letter: 10, color: '#ffe7a8', alpha: eo((u - .25) / .2), shadow: 'rgba(0,0,0,.75)', blur: 16 });
+};
+OV.wall = (u) => {
+  const [x, y] = proj(lerp(105.5, 110.8, u), 33.85, 1.2);
+  text('平均海拔 2000–3000 米', W * .27, H * .2, { size: 34, weight: 600, letter: 4, alpha: win(u, .05, .95, .12), shadow: 'rgba(0,0,0,.7)' });
+  const a = eo((u - .25) / .3); g.save(); g.globalAlpha = a; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2 * S;
+  g.beginPath(); g.moveTo(W * .1, H * .30); g.lineTo(W * .1 + W * .8 * a, H * .30); g.stroke(); g.restore();
+  text('东西绵延约 1600 公里', W * .5, H * .30 - 26 * S, { size: 26, weight: 500, letter: 6, alpha: a, shadow: 'rgba(0,0,0,.7)' });
+  text('秦岭', x, y - 30 * S, { size: 40, font: 'Serif', weight: 700, letter: 12, alpha: .9, shadow: 'rgba(0,0,0,.6)' });
+};
+function coldStreams(u, t, o) {
+  const r = rng(o.seed || 21); g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  for (let k = 0; k < (o.n || 170); k++) {
+    let lon = o.lon0 + r() * (o.lon1 - o.lon0), lat = o.lat0 - r() * 1.2; const stop = 34.4 + r() * .3 + .12 * Math.sin(lon * 1.3);
+    const ph = r(), speed = .7 + r() * .6, lift = o.lift + r() * .4, wd = 1.2 + r() * 1.8; const pts = [];
+    const steps = Math.floor(clamp01(u * speed * 1.3 + ph * .25) * 80);
+    for (let s = 0; s < steps; s++) { const d = Math.max(0, lat - stop); const sp = .085 * Math.min(1, d / 1.1 + .05);
+      lat -= sp; lon += (lon > 108 ? .013 : -.011) * (1 - Math.min(1, d / 1.4)) + .004 * Math.sin(lat * 3 + k); pts.push([lon, lat]); if (d <= .001) break; }
+    if (pts.length < 2) continue; const tail = pts.slice(Math.max(0, pts.length - 26));
+    const sc = tail.map(([lo, la]) => proj(lo, la, lift)); if (sc.some(p => p[2] > 1)) continue;
+    const [hx, hy] = sc[sc.length - 1], [tx, ty] = sc[0]; const lg = g.createLinearGradient(tx, ty, hx, hy);
+    lg.addColorStop(0, 'rgba(150,205,255,0)'); lg.addColorStop(1, `rgba(215,240,255,${o.alpha || .6})`);
+    g.lineWidth = wd * S * (o.wmul || 1); g.strokeStyle = lg; g.beginPath(); sc.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+  }
+  g.restore();
+}
+OV.coldsouth = (u, t) => {
+  coldStreams(u, t, { lon0: 102, lon1: 115, lat0: 41.5, lift: 1.2, n: 220, wmul: 1.4 });
+  text('西伯利亚寒潮', W / 2, H * .16, { size: 40, weight: 600, letter: 10, color: '#dff1ff', alpha: win(u, .1, .95, .15), shadow: 'rgba(0,20,40,.7)' });
+  pin('西安', 108.94, 34.34, eo((u - .55) / .2));
+  const [x, y] = proj(108.0, 33.6, .8); text('秦岭', x, y + 30 * S, { size: 40, font: 'Serif', weight: 700, letter: 12, alpha: eo((u - .5) / .2), shadow: 'rgba(0,0,0,.6)' });
+};
+OV.wallhit = (u, t) => {
+  coldStreams(clamp01(u * 1.1 + .25), t, { lon0: 106.8, lon1: 109.6, lat0: 36.4, lift: .25, n: 200, alpha: .75, wmul: 1.6, seed: 33 });
+  const r = rng(41); g.save(); g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 160; k++) { const lon = 107.2 + r() * 2.0, ph = (t * .6 + r()) % 1, la = 34.05 + r() * .1, rr = 2 + r() * 5; const [x, y, z] = proj(lon, la, .1 + ph * 1.2); if (z > 1) continue;
+    g.fillStyle = `rgba(230,245,255,${.35 * (1 - ph) * ease((u - .15) / .3)})`; g.beginPath(); g.arc(x, y, rr * S * (1 + ph), 0, 7); g.fill(); }
+  g.restore();
+  pin('关中平原', 108.4, 34.55, eo((u - .45) / .2), '寒潮被挡在这里');
+  text('像一盆冷水泼在高墙上', W * .5, H * .18, { size: 40, font: 'Serif', weight: 700, letter: 6, alpha: win(u, .35, .95, .12), shadow: 'rgba(0,0,0,.6)' });
+};
+OV.monsoon = (u, t) => {
+  const r = rng(55); g.save(); g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 170; k++) { const lon = 103.5 + r() * 6.5, ph = (u * 1.4 + r()) % 1, lat = lerp(27.2, 33.2, ph), gg = 190 + r() * 40;
+    const [x, y, z] = proj(lon + .3 * Math.sin(lat * 2 + k), lat, 1.0 + ph * .6); if (z > 1) continue;
+    const a = .55 * Math.sin(Math.PI * ph) * ease((u - .25) / .25);
+    g.fillStyle = `rgba(255,${gg},120,${a * .8})`; g.beginPath(); g.ellipse(x, y, 34 * S, 9 * S, 0, 0, 7); g.fill(); }
+  g.restore();
+  const r2 = rng(66); g.save(); g.strokeStyle = 'rgba(225,238,255,.75)'; g.lineWidth = 1.6 * S;
+  for (let k = 0; k < 900; k++) { const lon = 104 + r2() * 5.5, lat = 30.5 + r2() * 2.8, ro = r2(); const [x, y, z] = proj(lon, lat, 1.0); if (z > 1) continue;
+    const off = ((t * 900 * S + ro * 400) % (260 * S)); g.globalAlpha = ease((u - .5) / .25) * .9;
+    g.beginPath(); g.moveTo(x - 4 * S, y + off - 120 * S); g.lineTo(x - 7 * S, y + off - 100 * S); g.stroke(); }
+  g.restore();
+  text('夏 季', W * .1, H * .12, { size: 30, weight: 700, letter: 12, align: 'left', alpha: eo(u / .2), shadow: 'rgba(0,0,0,.6)' });
+  text('太平洋 · 印度洋暖湿气流', W * .5, H * .18, { size: 36, weight: 600, letter: 6, color: '#ffe7c4', alpha: win(u, .2, .55, .1), shadow: 'rgba(60,30,0,.6)' });
+  text('化作充沛的雨水', W * .5, H * .18, { size: 40, font: 'Serif', weight: 700, letter: 8, color: '#e6f1ff', alpha: win(u, .62, 1.05, .1), shadow: 'rgba(0,0,0,.6)' });
+};
+OV.section = (u) => {
+  const a = eo(u / .2); g.save(); g.globalAlpha = a;
+  g.fillStyle = 'rgba(8,12,18,.66)'; g.fillRect(0, 0, W, H);
+  const x0 = W * .1, x1 = W * .9, base = H * .66, hs = H * .00023;
+  g.beginPath(); g.moveTo(x0, base);
+  for (let k = 0; k <= 400; k++) { const lat = lerp(36.5, 28.5, k / 400); const e = (elevAt(107.6, lat) + elevAt(108.2, lat)) / 2;
+    g.lineTo(lerp(x0, x1, k / 400), base - e * hs); }
+  g.lineTo(x1, base); g.closePath();
+  const gr = g.createLinearGradient(0, base - 3500 * hs, 0, base); gr.addColorStop(0, '#d9cfbf'); gr.addColorStop(1, '#4f5a3a'); g.fillStyle = gr; g.fill();
+  g.globalCompositeOperation = 'lighter';
+  const p = ease((u - .1) / .5);
+  for (let k = 0; k < 12; k++) { const yy = base - (260 + k * 22) * S; g.strokeStyle = `rgba(150,205,255,${.55 - k * .03})`; g.lineWidth = 3 * S;
+    g.beginPath(); g.moveTo(x0, yy); g.lineTo(lerp(x0, W * .44, p), yy); g.stroke(); }
+  for (let k = 0; k < 12; k++) { const yy = base - (120 + k * 22) * S; g.strokeStyle = `rgba(255,190,110,${.55 - k * .03})`; g.lineWidth = 3 * S;
+    g.beginPath(); g.moveTo(x1, yy); g.lineTo(lerp(x1, W * .56, p), yy); g.stroke(); }
+  g.restore();
+  text('北', W * .1, H * .22, { size: 34, weight: 700, alpha: a }); text('南', W * .9, H * .22, { size: 34, weight: 700, alpha: a });
+  text('挡住严寒', W * .27, H * .22, { size: 50, font: 'Serif', weight: 800, letter: 8, color: '#cfe9ff', alpha: eo((u - .15) / .2) });
+  text('留住水汽', W * .73, H * .22, { size: 50, font: 'Serif', weight: 800, letter: 8, color: '#ffe0b8', alpha: eo((u - .45) / .2) });
+  text('沿东经 108° 的真实剖面（高度放大）', W * .5, H * .72, { size: 18, weight: 400, letter: 3, color: 'rgba(255,255,255,.65)', alpha: a });
+};
+OV.twocities = (u, t) => {
+  coldStreams(.9, t, { lon0: 103.6, lon1: 113, lat0: 40.2, lift: 1.2, n: 120, alpha: .35 });
+  const [bx, by] = proj(105.0, 30.4, .3); const gr = g.createRadialGradient(bx, by, 0, bx, by, 520 * S);
+  gr.addColorStop(0, 'rgba(255,190,110,.20)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  pin('西安', 108.94, 34.34, eo((u - .05) / .2), '大雪纷飞'); pin('成都', 104.07, 30.67, eo((u - .4) / .2), '草木常青');
+};
+OV.tianfu = (u) => {
+  const p = ease((u - .05) / .4); const pts = []; for (let lon = 100; lon <= 112; lon += .25) pts.push([lon, 30.0]);
+  route(pts, p, { color: 'rgba(255,240,210,.85)', w: 2, dash: [8, 8], head: false, lift: .08 });
+  const [lx, ly] = proj(101.2, 30.0, .1); text('北纬 30°', lx, ly - 24 * S, { size: 24, weight: 600, letter: 4, alpha: p, shadow: 'rgba(0,0,0,.7)' });
+  const [x, y] = proj(105.0, 30.5, .3);
+  text('天府之国', x, y - 20 * S, { size: 110, font: 'Brush', color: '#fff3d6', alpha: eo((u - .55) / .2), shadow: 'rgba(80,40,0,.7)', blur: 24 });
+  seal('温润富庶', x + 280 * S, y + 40 * S, eo((u - .72) / .12), 84);
+};
+OV.bend = (u) => {
+  const p = ease((u - .45) / .45);
+  route([[107.6, 37.0], [107.6, 35.4], [107.5, 34.6], [107.0, 34.3], [106.2, 34.4], [105.4, 34.9]], p, { color: '#a5241a', w: 7, lift: .15, hs: 1.4 });
+  vtext('秦岭', W * .89, H * .12, { size: 110, font: 'Brush', color: '#1e1a15', alpha: eo((u - .3) / .2) });
+  text('掰弯了历史的走向', W * .5, H * .16, { size: 44, font: 'Serif', weight: 700, letter: 8, color: '#2a1c12', alpha: eo((u - .7) / .15), halo: 10, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.cavalry = (u) => {
+  const r = rng(77); const p = ease((u - .3) / .55);
+  for (let k = 0; k < 16; k++) { const lon0 = 104 + r() * 6.5, lat0 = 35.2 + r() * .8, lon1 = 104.2 + r() * 2.4, lat1 = 30.0 + r() * 1.2, dl = r() * .15, w = 4 + r() * 3;
+    route([[lon0, lat0], [lerp(lon0, lon1, .5), lerp(lat0, lat1, .5)], [lon1, lat1]], p - dl, { color: 'rgba(30,24,18,.85)', w, lift: .1, hs: 1.1 }); }
+  g.save(); for (let k = 0; k < 220; k++) { const f = r(), a1 = r(), a2 = r(), rr = r(); const lon = lerp(104 + a1 * 6, 105 + a2 * 1.5, f * p), lat = lerp(35.4, 30.5, f * p);
+    const [x, y] = proj(lon, lat, .05); g.fillStyle = `rgba(120,95,60,${.18 * p})`; g.beginPath(); g.arc(x, y, (4 + rr * 10) * S, 0, 7); g.fill(); } g.restore();
+  text('一马平川', W * .5, H * .17, { size: 64, font: 'Brush', color: '#2a1c12', alpha: win(u, .2, 1.05, .1), halo: 12, haloColor: 'rgba(240,228,200,.6)' });
+  pin('成都', 104.07, 30.67, 1, null);
+};
+const STATES = [['韩', 113.0, 34.6], ['赵', 114.5, 37.5], ['魏', 114.3, 35.4], ['楚', 112.4, 31.0], ['燕', 116.0, 39.6], ['齐', 117.6, 36.5]];
+OV.qin1 = (u) => {
+  token('秦', 108.7, 34.4, '#1e1a15', eo(u / .15), { pop: 1 });
+  route([[108.6, 34.1], [107.4, 33.4], [106.2, 32.4], [104.8, 31.0]], ease((u - .15) / .5), { color: '#1e1a15', w: 9, lift: .12, hs: 1.5 });
+  pin('巴蜀', 105.2, 30.5, eo((u - .35) / .15), null, -1);
+  { const [qx, qy, qz] = proj(107.6, 33.9, .4); if (qz < 1) text('秦岭', qx, qy - 20 * S, { size: 40, font: 'Serif', weight: 800, letter: 12, color: '#2a1c12', alpha: eo((u - .15) / .15), halo: 8, haloColor: 'rgba(240,228,200,.75)' }); }
+  { const [bx, by, bz] = proj(107.8, 32.2, .4); if (bz < 1) text('巴山', bx, by - 10 * S, { size: 40, font: 'Serif', weight: 800, letter: 12, color: '#2a1c12', alpha: eo((u - .22) / .15), halo: 8, haloColor: 'rgba(240,228,200,.75)' }); }
+  text('公元前 316 年  秦灭巴蜀', W * .08, H * .12, { size: 30, font: 'Serif', weight: 700, letter: 4, align: 'left', color: '#2a1c12', alpha: eo(u / .2) });
+  const [x, y] = proj(105.6, 31.6, .1); text('秦岭 + 巴山  天然屏障', x, y - 40 * S, { size: 32, font: 'Serif', weight: 700, letter: 4, color: '#2a1c12', alpha: eo((u - .5) / .15), halo: 8, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.qin2 = (u) => {
+  route([[105.0, 30.6], [106.8, 32.6], [108.4, 34.2]], ease(u / .3), { color: '#b8860b', w: 6, dash: [3, 12], lift: .12, hs: 1.2 });
+  token('秦', 108.7, 34.4, '#1e1a15', 1);
+  STATES.forEach(([n, lo, la], i) => { token(n, lo, la, '#5a4630', 1, { size: 46 }); cross(lo, la, eo((u - .3 - i * .07) / .08)); });
+  text('横扫六国', W * .76, H * .16, { size: 64, font: 'Brush', color: '#a5241a', alpha: eo((u - .78) / .12) });
+};
+OV.liubang = (u) => {
+  token('项', 108.8, 34.35, '#2a3d66', eo(u / .15), { pop: 1 }); token('刘', 106.72, 33.1, '#a5241a', eo((u - .25) / .15), { pop: 1, size: 46 });
+  pin('汉中', 107.03, 33.07, eo((u - .3) / .2), null, 1);
+  text('公元前 206 年  刘邦被逼进汉中', W * .08, H * .12, { size: 30, font: 'Serif', weight: 700, letter: 4, align: 'left', color: '#2a1c12', alpha: eo(u / .2) });
+};
+const FEINT = [[107.03, 33.07], [107.25, 33.35], [107.45, 33.62], [107.6, 33.9], [107.95, 34.15], [108.25, 34.25]];
+const REAL = [[107.03, 33.07], [106.75, 33.3], [106.55, 33.6], [106.62, 33.95], [106.9, 34.2], [107.14, 34.36]];
+OV.chencang = (u) => {
+  route(FEINT, ease(u / .25), { color: 'rgba(45,35,25,.8)', w: 3.5, dash: [4, 10], head: false });
+  route(REAL, ease((u - .28) / .32), { color: '#a5241a', w: 7, hs: 1.3 });
+  pin('汉中', 107.03, 33.07, 1, null, 1); pin('陈仓', 107.14, 34.36, eo((u - .2) / .12), null, -1); pin('咸阳', 108.7, 34.33, 1, null, 1);
+  const [tx, ty] = proj(107.75, 33.62); text('明修栈道', tx + 60 * S, ty, { size: 34, font: 'Serif', weight: 700, color: 'rgba(45,35,25,.95)', align: 'left', alpha: eo((u - .08) / .12), halo: 8, haloColor: 'rgba(240,228,200,.7)' });
+  const [hx, hy] = proj(106.5, 33.75); text('暗度陈仓', hx - 26 * S, hy, { size: 52, font: 'Brush', color: '#a5241a', align: 'right', alpha: eo((u - .42) / .12), halo: 8, haloColor: 'rgba(240,228,200,.7)' });
+  token('刘', 106.72, 33.1, '#a5241a', 1, { size: 46 });
+};
+OV.whatifhan = (u) => {
+  const p = ease((u - .2) / .3), back = ease((u - .78) / .17), push = ease((u - .45) / .2) * (1 - back);
+  route([[108.8, 34.35], [108.0, 33.8], [107.2, 33.2]], p * (1 - back), { color: '#2a3d66', w: 12, hs: 1.8 });
+  token('刘', 107.03, 33.07 - 1.3 * push, '#a5241a', 1 - .7 * push, { size: 46 });
+  token('项', 108.8, 34.35, '#2a3d66', 1);
+  text('如果没有秦岭', W * .5, H * .15, { size: 56, font: 'Brush', color: '#2a3d66', alpha: win(u, .1, .78, .08), halo: 10, haloColor: 'rgba(240,228,200,.7)' });
+  text('哪还有大汉四百年', W * .5, H * .15, { size: 52, font: 'Serif', weight: 800, letter: 8, color: '#a5241a', alpha: eo((u - .82) / .1), halo: 10, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.tk = (u) => {
+  token('魏', 112.5, 35.6, '#2a3d66', eo((u - .05) / .12), { pop: 1, size: 70 }); token('蜀', 104.2, 30.6, '#a5241a', eo((u - .12) / .12), { pop: 1, size: 70 });
+  token('吴', 115.0, 30.2, '#2d6a4f', eo((u - .19) / .12), { pop: 1, size: 70 });
+  const bars = [['魏', '#2a3d66', 1.0], ['吴', '#2d6a4f', .55], ['蜀', '#a5241a', .32]]; const p = ease((u - .35) / .3);
+  g.save(); g.globalAlpha = p * .85; g.fillStyle = 'rgba(240,228,200,.85)'; g.fillRect(W * .04, H * .09, W * .36, 170 * S); g.restore();
+  bars.forEach(([n, c, v], i) => { const y = H * .14 + i * 46 * S; text(n, W * .06, y, { size: 28, font: 'Serif', weight: 800, color: c, alpha: p });
+    g.save(); g.globalAlpha = p; g.fillStyle = c; g.fillRect(W * .08, y - 12 * S, W * .22 * v * p, 24 * S); g.restore(); });
+  text('兵力最弱', W * .08 + W * .22 * .32 + 70 * S, H * .14 + 92 * S, { size: 24, font: 'Serif', weight: 700, color: '#a5241a', alpha: eo((u - .65) / .1), align: 'left' });
+  text('底气就是秦岭', W * .5, H * .72, { size: 60, font: 'Brush', color: '#a5241a', alpha: eo((u - .82) / .1), halo: 10, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.shudao = (u) => {
+  vtext('蜀道难', W * .88, H * .10, { size: 96, font: 'Brush', color: '#1e1a15', alpha: eo((u - .05) / .15), halo: 10, haloColor: 'rgba(240,228,200,.6)' });
+  vtext('难于上青天', W * .80, H * .18, { size: 64, font: 'Brush', color: '#1e1a15', alpha: eo((u - .2) / .15), halo: 10, haloColor: 'rgba(240,228,200,.6)' });
+  text('对曹魏：噩梦', W * .06, H * .14, { size: 36, font: 'Serif', weight: 800, align: 'left', color: '#2a3d66', alpha: win(u, .45, 1.1, .1), halo: 8, haloColor: 'rgba(240,228,200,.7)' });
+  text('对蜀汉：保命的铁闸', W * .06, H * .14 + 56 * S, { size: 36, font: 'Serif', weight: 800, align: 'left', color: '#a5241a', alpha: win(u, .7, 1.1, .1), halo: 8, haloColor: 'rgba(240,228,200,.7)' });
+  pin('剑门关', 105.55, 32.2, eo((u - .1) / .2), null, 1);
+};
+const ROADS = [['子午道', [[108.85, 34.1], [108.6, 33.6], [108.2, 33.2], [107.4, 33.05]]], ['傥骆道', [[108.2, 34.15], [107.95, 33.6], [107.6, 33.3], [107.3, 33.1]]],
+  ['褒斜道', [[107.7, 34.3], [107.4, 33.8], [107.1, 33.3]]], ['陈仓道', [[107.14, 34.36], [106.6, 33.95], [106.55, 33.6], [106.75, 33.3], [107.0, 33.1]]]];
+OV.gates = (u) => {
+  ROADS.forEach(([n, pts], i) => { route(pts, ease((u - i * .1) / .25), { color: 'rgba(45,35,25,.8)', w: 3, dash: [4, 9], head: false });
+    const [lo, la] = pts[Math.floor(pts.length / 2)]; cross(lo, la, eo((u - .45 - i * .06) / .08), n); });
+  pin('汉中', 107.03, 33.07, 1, '门户', -1);
+  text('关起门来安稳种地', W * .5, H * .16, { size: 48, font: 'Serif', weight: 800, letter: 6, color: '#2a1c12', alpha: eo((u - .78) / .12), halo: 10, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.northern = (u) => {
+  for (let k = 0; k < 6; k++) { const a = clamp01((u - k * .13) / .13); const reach = Math.sin(Math.PI * a) * .95;
+    route([[107.0, 33.1], [106.2, 33.6], [105.3, 34.1]], reach, { color: '#a5241a', w: 6, lift: .1, alpha: .35 + k * .1 }); }
+  pin('祁山', 105.25, 34.1, 1, null, -1); token('亮', 107.03, 33.07, '#a5241a', 1, { size: 50 });
+  const lv = 1 - ((u * 6) % 1); g.save(); g.fillStyle = 'rgba(240,228,200,.85)'; g.fillRect(W * .08 - 10 * S, H * .12 - 48 * S, 240 * S, 92 * S);
+  g.strokeStyle = '#2a1c12'; g.lineWidth = 2 * S; g.strokeRect(W * .08, H * .12, 220 * S, 26 * S);
+  g.fillStyle = '#b8860b'; g.fillRect(W * .08 + 3 * S, H * .12 + 3 * S, (214 * lv) * S, 20 * S); g.restore();
+  text('粮草', W * .08, H * .12 - 22 * S, { size: 24, font: 'Serif', weight: 700, align: 'left', color: '#2a1c12' });
+  text('六出祁山', W * .5, H * .16, { size: 60, font: 'Brush', color: '#a5241a', alpha: eo((u - .1) / .1), halo: 10, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.three = (u) => {
+  token('魏', 112.5, 35.6, '#2a3d66', 1, { size: 64 }); token('蜀', 104.2, 30.6, '#a5241a', 1, { size: 64 }); token('吴', 115.0, 30.2, '#2d6a4f', 1, { size: 64 });
+  text('三分天下', W * .5, H * .16, { size: 88, font: 'Brush', color: '#1e1a15', alpha: eo((u - .35) / .2), halo: 12, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.xuanzong = (u) => {
+  const path = [[108.94, 34.27], [107.14, 34.36], [106.6, 33.95], [106.55, 33.3], [106.0, 32.5], [105.55, 32.2], [104.5, 31.3], [104.07, 30.67]];
+  route(path, ease((u - .15) / .75), { color: '#a5241a', w: 5, dash: [1, 12], lift: .1, hs: 1.1 });
+  pin('长安', 108.94, 34.27, 1, null, 1); pin('成都', 104.07, 30.67, eo((u - .8) / .15), null, -1);
+  text('公元 756 年  安史之乱  玄宗入蜀', W * .06, H * .12, { size: 30, font: 'Serif', weight: 700, letter: 4, align: 'left', color: '#2a1c12', alpha: eo(u / .2), halo: 8, haloColor: 'rgba(240,228,200,.7)' });
+};
+OV.westward = (u) => {
+  const r = rng(91); g.save(); g.globalCompositeOperation = INK > .5 ? 'source-over' : 'lighter';
+  for (let k = 0; k < 140; k++) { const a1 = r(), a2 = r(), a3 = r(), a4 = r(), a5 = r(), a6 = r();
+    const f = clamp01((u - .1) * 1.4 - a1 * .4); const lon = lerp(117.8 + a2 * .3, 106.6 + a3 * 2.2 - (a4 < .3 ? 2.4 : 0), ease(f));
+    const lat = lerp(30.5 + a5 * 1.5, 29.6 + a6 * 1.2, ease(f)) + .3 * Math.sin(lon * 1.7 + k); const [x, y, z] = proj(lon, lat, .2); if (z > 1) continue;
+    g.fillStyle = `rgba(255,${200 + a2 * 40},140,${.85 * Math.min(1, f * 4)})`; g.beginPath(); g.arc(x, y, 3.4 * S, 0, 7); g.fill(); }
+  g.restore();
+  pin('重庆', 106.55, 29.56, eo((u - .55) / .15)); pin('成都', 104.07, 30.67, eo((u - .65) / .15));
+  text('1937–1945  抗战西迁', W * .06, H * .12, { size: 30, weight: 700, letter: 4, align: 'left', alpha: eo((u - .35) / .2), shadow: 'rgba(0,0,0,.7)' });
+  text('保存火种', W * .5, H * .17, { size: 56, font: 'Serif', weight: 800, letter: 12, color: '#ffe7c4', alpha: eo((u - .6) / .2), shadow: 'rgba(0,0,0,.6)' });
+};
+OV.fortress = (u) => {
+  const p = ease((u - .1) / .5); const pts = []; for (let a = 0; a <= 360; a += 6) { const r = a * RAD; pts.push([105.0 + Math.cos(r) * 2.6, 30.4 + Math.sin(r) * 1.7]); }
+  route(pts, p, { color: 'rgba(255,214,150,.9)', w: 3, head: false, glow: 18, lift: .25 });
+  text('最后  也最稳固的战略大后方', W * .5, H * .17, { size: 48, font: 'Serif', weight: 800, letter: 8, color: '#fff3d6', alpha: eo((u - .55) / .2), shadow: 'rgba(60,30,0,.7)', blur: 18 });
+};
+let RIDGES = null;
+function ridges() {
+  if (RIDGES) return RIDGES; RIDGES = [];
+  for (let k = 0; k < 26; k++) { const lon = lerp(104.0, 111.5, k / 25), line = [];
+    for (let m = 0; m <= 240; m++) line.push(elevAt(lon, lerp(35.0, 32.4, m / 240))); RIDGES.push(line); }
+  return RIDGES;
+}
+OV.card = (u) => {
+  const a = ease((u - .15) / .45); g.save(); g.globalAlpha = a * .95; g.fillStyle = '#efe6d2'; g.fillRect(0, 0, W, H); g.restore();
+  const R = ridges(); g.save(); g.globalAlpha = a;
+  R.forEach((line, k) => { const y0 = H * .40 + k * 15 * S, x0 = W * .22, x1 = W * .78;
+    g.beginPath(); line.forEach((e, m) => { const x = lerp(x0, x1, m / 240), y = y0 - e * .055 * S; m ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.lineTo(x1, y0 + 40 * S); g.lineTo(x0, y0 + 40 * S); g.closePath(); g.fillStyle = '#efe6d2'; g.fill();
+    g.strokeStyle = k % 5 === 0 ? 'rgba(165,36,26,.85)' : 'rgba(42,28,18,.75)'; g.lineWidth = 1.3 * S; g.stroke(); });
+  g.restore();
+  text('地理', W * .5, H * .16, { size: 90, font: 'Serif', weight: 800, letter: 30, color: '#2a1c12', alpha: eo((u - .3) / .2) });
+  text('是历史真正的底牌', W * .5, H * .16 + 100 * S, { size: 52, font: 'Serif', weight: 700, letter: 10, color: '#a5241a', alpha: eo((u - .5) / .2) });
+  text('秦岭 26 条南北剖面 · 真实海拔', W * .5, H * .86 - 40 * S, { size: 18, weight: 400, letter: 4, color: 'rgba(42,28,18,.6)', alpha: a });
+};
+OV.duel = (u) => {
+  token('魏', 108.94, 34.6, '#4f8fe0', eo((u - .05) / .15), { pop: 1, size: 70 }); token('蜀', 107.03, 33.0, '#e0533a', eo((u - .15) / .15), { pop: 1, size: 70 });
+  text('谁能笑到最后？', W * .5, H * .15, { size: 64, font: 'Serif', weight: 800, letter: 8, alpha: eo((u - .35) / .15), shadow: 'rgba(0,0,0,.7)', blur: 20 });
+  text('评论区聊聊你的看法', W * .5, H * .15 + 74 * S, { size: 32, weight: 500, letter: 8, color: 'rgba(255,255,255,.92)', alpha: eo((u - .7) / .15), shadow: 'rgba(0,0,0,.7)' });
+};
+OV.title = (u) => {
+  const a = eo(u / .3); g.save(); g.globalAlpha = a * .55; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore();
+  text('如果没有秦岭', W / 2, H * .47, { size: 110, font: 'Brush', color: '#fff', alpha: a, shadow: 'rgba(0,0,0,.6)', blur: 24 });
+  text('音乐  Epidemic Sound《The Most Beautiful Lie》 ·  地形数据  Mapzen / AWS Terrain Tiles（SRTM · GMTED · ETOPO1）', W / 2, H * .86, { size: 18, weight: 500, letter: 2, alpha: eo((u - .25) / .2) * .85, color: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.7)' });
+  text('部分实景画面由即梦 AI 生成  ·  部分素材来自 Pexels  ·  字体 Noto Serif SC / Noto Sans SC / Ma Shan Zheng', W / 2, H * .86 + 30 * S, { size: 18, weight: 500, letter: 2, alpha: eo((u - .3) / .2) * .85, color: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.7)' });
+};
+
+// ---------------- real-footage inserts (AI clips, frames in assets/inserts/<id>/) ----------------
+const tag = (a, b, u) => { const al = win(u, .08, .92, .12); if (al <= 0) return;
+  g.save(); g.globalAlpha = al; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(W * .06, H * .085, 3 * S, 58 * S); g.restore();
+  text(a, W * .06 + 18 * S, H * .085 + 18 * S, { size: 30, font: 'Serif', weight: 700, letter: 6, align: 'left', alpha: al, shadow: 'rgba(0,0,0,.75)', blur: 10 });
+  if (b) text(b, W * .06 + 18 * S, H * .085 + 50 * S, { size: 20, weight: 500, letter: 4, align: 'left', alpha: al * .9, color: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.8)' }); };
+const title = (a, b, u) => { const al = win(u, .1, .92, .1); if (al <= 0) return;
+  text(a, W * .5, H * .22, { size: 150, font: 'Brush', color: '#fff', alpha: al, shadow: 'rgba(0,0,0,.75)', blur: 30 });
+  if (b) text(b, W * .5, H * .22 + 120 * S, { size: 40, font: 'Serif', weight: 700, letter: 14, alpha: eo((u - .3) / .15) * al, shadow: 'rgba(0,0,0,.8)', blur: 14 }); };
+const INS = [
+  { id: 'I01', t0: 6.45, t1: 10.3, ov: u => tag('成都', '火锅', u) },
+  { id: 'I02', t0: 10.3, t1: 14.0, ov: u => tag('成都', '茶馆 · 盖碗茶', u) },
+  { id: 'I03', t0: 27.8, t1: 32.8, ov: u => { tag('秦岭', '中国南北的分界', u);
+      text('平均海拔 2000–3000 米', W * .5, H * .70, { size: 40, weight: 700, letter: 6, alpha: win(u, .2, .95, .12), shadow: 'rgba(0,0,0,.8)', blur: 14 });
+      text('东西绵延约 1600 公里', W * .5, H * .70 + 52 * S, { size: 30, weight: 500, letter: 6, alpha: win(u, .35, .95, .12), shadow: 'rgba(0,0,0,.8)', blur: 14 }); } },
+  { id: 'I04', t0: 36.5, t1: 39.8, ov: u => tag('华北平原', '寒潮南下', u) },
+  { id: 'I05', t0: 44.3, t1: 49.3, ov: u => { tag('秦岭山脊', '冬季', u);
+      text('北 · 寒潮被挡在山前', W * .5, H * .2, { size: 30, weight: 600, letter: 6, color: '#dff1ff', alpha: win(u, .25, .95, .1), shadow: 'rgba(0,20,40,.8)', blur: 10 });
+      text('南 · 晴', W * .5, H * .76, { size: 30, weight: 600, letter: 6, color: '#fff0c8', alpha: win(u, .4, .95, .1), shadow: 'rgba(40,20,0,.8)', blur: 10 }); } },
+  { id: 'I06', t0: 54.5, t1: 57.9, ov: u => tag('秦岭南坡', '暖湿气流被拦住', u) },
+  { id: 'I07', t0: 57.9, t1: 61.2, ov: u => tag('四川盆地', '夏季降雨', u) },
+  { id: 'I08', t0: 65.1, t1: 69.2, ov: u => tag('西安', '大雪纷飞', u) },
+  { id: 'I09', t0: 69.2, t1: 74.0, ov: u => tag('四川盆地', '同一个冬天 · 草木常青', u) },
+  { id: 'I10', t0: 74.0, t1: 77.5, ov: u => tag('成都平原', '天府之国', u) },
+  { id: 'I17', t0: 82.8, t1: 86.6, ov: u => tag('秦岭', '原始森林', u) },
+  { id: 'I11', t0: 95.6, t1: 100.6, ov: u => tag('北方铁骑', null, u) },
+  { id: 'S3', t0: 109.0, t1: 111.2, nf: 180, ov: u => tag('巴蜀', '秦国的大后方粮仓', u) },
+  { id: 'I12', t0: 120.0, t1: 123.2, ov: u => tag('秦岭绝壁', '古栈道', u) },
+  { id: 'I19', t0: 146.5, t1: 151.0, ov: u => { tag('蜀汉', '据险而守', u);
+      text('底气就是秦岭', W * .5, H * .42, { size: 96, font: 'Brush', color: '#fff', alpha: eo((u - .55) / .12), shadow: 'rgba(0,0,0,.75)', blur: 24 }); } },
+  { id: 'I13', t0: 151.0, t1: 155.5, ov: u => { vtext('蜀道难', W * .82, H * .2, { size: 92, font: 'Brush', color: '#fff', alpha: eo((u - .1) / .2), shadow: 'rgba(0,0,0,.7)', blur: 18 });
+      vtext('难于上青天', W * .74, H * .26, { size: 52, font: 'Brush', color: '#fff', alpha: eo((u - .3) / .2), shadow: 'rgba(0,0,0,.7)', blur: 16 }); } },
+  { id: 'I18', t0: 155.5, t1: 160.5, ov: u => title('剑门关', '一夫当关  万夫莫开', u) },
+  { id: 'S4', t0: 168.6, t1: 172.1, nf: 180, ov: u => tag('四川盆地', '关起门来安稳种地', u) },
+  { id: 'I14', t0: 172.1, t1: 176.0, ov: u => tag('诸葛亮北伐', '粮草难运', u) },
+  { id: 'S1', t0: 188.8, t1: 192.0, nf: 180, ov: u => tag('西安 · 古长安', '公元 756 年 安史之乱', u) },
+  { id: 'I15', t0: 198.0, t1: 202.0, ov: u => tag('1937–1945', '抗战西迁 · 退守川渝', u) },
+  { id: 'I16', t0: 202.0, t1: 206.5, ov: u => tag('秦岭', '战略大后方的城墙', u) },
+  { id: 'S2', t0: 209.5, t1: 212.9, nf: 180, ov: u => tag('重庆', '抗战时期的陪都', u) },
+];
+window.INSERTS = INS.map(x => [x.t0, x.t1, x.id]);
+let insImg = null, insKey = '';
+async function insFrame(id, n) {
+  const key = id + n; if (key === insKey) return insImg;
+  const im = new Image(); im.src = `../assets/inserts/${id}/${String(n).padStart(4, '0')}.jpg`;
+  try { await im.decode(); } catch (e) { return null; }
+  insKey = key; insImg = im; return im;
+}
+async function drawInsert(ins, t, i) {
+  const u = clamp01((t - ins.t0) / (ins.t1 - ins.t0));
+  const NF = ins.nf || 151, sk = Math.max(0, Math.min(ins.skip ?? 6, NF - 1 - Math.round((ins.t1 - ins.t0) * FPS)));
+  const n = Math.min(NF, Math.max(1, Math.round((t - ins.t0) * FPS) + 1 + sk));
+  const im = await insFrame(ins.id, n);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  if (im) { const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight); const w = im.naturalWidth * sc, h = im.naturalHeight * sc; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); }
+  INK = 0; ins.ov && ins.ov(u);
+}
+
+// ---------------- frame ----------------
+function shotAt(t) { let s = SH[0]; for (const x of SH) if (t >= x.t0) s = x; return s; }
+const esine = x => -(Math.cos(Math.PI * clamp01(x)) - 1) / 2;
+function setCam(s, u) {
+  // steady aerial move: slow in, slow out, no overshoot, no drift (round-1 note: no shake)
+  const k = esine(u), f = s.from, to = s.to;
+  const lon = lerp(f[0], to[0], k), lat = lerp(f[1], to[1], k), h = lerp(f[2], to[2], k);
+  const dr = 0;
+  const at = [lerp(s.at0[0], s.at1[0], k) + dr * .4, lerp(s.at0[1], s.at1[1], k)];
+  cam.fov = s.fov; cam.updateProjectionMatrix();
+  cam.position.set(X(lon + dr), Math.max(h, yAt(lon + dr, lat) + .6), Z(lat));
+  cam.lookAt(X(at[0]), yAt(at[0], at[1]) * .5, Z(at[1]));
+}
+async function render(i) {
+  const t = i / FPS, ins = INS.find(x => t >= x.t0 && t < x.t1);
+  if (ins) { await drawInsert(ins, t, i); return finish(t, i); }
+  const s = shotAt(t), u = clamp01((t - s.t0) / (s.t1 - s.t0));
+  const fx = Object.assign({ basinHL: 0, flat: 0, paint: 0, paintC: [107.3, 33.9], frost: 0, summer: 0, desert: 0, glow: 0, haze: .01, dim: 0, sunWarm: 0, shu: 0, wei: 0, wu: 0, ridge: 0 }, s.fx ? s.fx(u) : {});
+  U.flat = fx.flat; INK = fx.paint;
+  uni.flatAmt.value = fx.flat;
+  for (const k of ['basinHL', 'paint', 'frost', 'summer', 'desert', 'glow', 'haze', 'dim', 'sunWarm', 'shu', 'wei', 'wu', 'ridge']) uni[k].value = fx[k];
+  uni.time.value = t; uni.paintC.value.set(X(fx.paintC[0]), Z(fx.paintC[1]));
+  wideMesh.visible = true; fineMesh.visible = s.mesh === 'fine'; wideMesh.position.y = s.mesh === 'fine' ? -.04 : 0;
+  setCam(s, u); uni.camPos.value.copy(cam.position);
+  renderer.render(scene, cam);
+  const sky = g.createLinearGradient(0, 0, 0, H * .55);
+  sky.addColorStop(0, mixc([150, 172, 194], [214, 200, 168], INK)); sky.addColorStop(1, mixc([222, 227, 230], [226, 214, 186], INK));
+  g.fillStyle = sky; g.fillRect(0, 0, W, H); g.drawImage(renderer.domElement, 0, 0);
+  (OV[s.ov] || (() => {}))(u, t);
+  finish(t, i);
+}
+function finish(t, i) {
+  subtitle(t);
+  const vg = g.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, H * 1.0);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, INK > .5 ? 'rgba(70,50,25,.32)' : 'rgba(0,0,0,.32)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  const r = rng(i * 7 + 3); g.save(); g.globalAlpha = .06;
+  for (let k = 0; k < 1400 * S * S + 300; k++) { g.fillStyle = r() < .5 ? '#000' : '#fff'; g.fillRect(r() * W, r() * H, 1.5 * S, 1.5 * S); } g.restore();
+}
+window.renderFrame = i => render(i);
+window.captureFrame = async (i, mime = 'image/png', q = .92) => { await render(i); return out.toDataURL(mime, q); };
+await Promise.all(['Serif', 'Sans', 'Brush'].map(f => document.fonts.load(`40px ${f}`, '秦岭如果没有')));
+window.READY = Promise.resolve({ frames: FRAMES, fps: FPS, width: W, height: H, renderer: 'webgl' });
+render(+q.get('f') || 0);
+</script>
+</body>
+</html>
