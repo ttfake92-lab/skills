@@ -12,6 +12,7 @@
     "./skills/archival-fragments",
     "./skills/archival-fragments-lite",
     "./skills/yyl-vertical-video",
-    "./skills/yyl-terrain-doc"
+    "./skills/yyl-terrain-doc",
+    "./skills/ai-bti"
   ]
 }

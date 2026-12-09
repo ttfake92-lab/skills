@@ -1,0 +1,89 @@
+{
+ "_note": "12 hidden concurrent personas triggered by extreme real AI usage signals. Ordered by priority (first match becomes primary stamp + thermal specimen).",
+ "personas": [
+  {
+   "id": "banned",
+   "code": "BANNED",
+   "name": "风控活靶子",
+   "image": "assets/gen/persona/banned.png",
+   "verdict": "真金白银买会员，喜提封号大礼包。Anthropic 风控组的 KPI，有一半是你用肉身测出来的。"
+  },
+  {
+   "id": "payer",
+   "code": "PAYER",
+   "name": "硅谷散财童子",
+   "image": "assets/gen/persona/payer.png",
+   "verdict": "别人写代码赚钱，你写代码给半个硅谷和国产大模型发工资。钱没白花，至少听了个 token 响。"
+  },
+  {
+   "id": "ghost",
+   "code": "GHOST",
+   "name": "已读不回幽灵",
+   "image": "assets/gen/persona/ghost.png",
+   "verdict": "AI 满怀期待问完一句，你原地人间蒸发几十天；回来第一句连个解释都没有，渣得明明白白。"
+  },
+  {
+   "id": "afk",
+   "code": "AFK",
+   "name": "挂机甩手掌柜",
+   "image": "assets/gen/persona/afk.png",
+   "verdict": "你只负责敲下“继续”两个字，人就挂机刷手机去了；剩下两小时全靠 AI 替你燃尽算力。"
+  },
+  {
+   "id": "rage",
+   "code": "RAGE",
+   "name": "终端红温暴君",
+   "image": "assets/gen/persona/rage.png",
+   "verdict": "隔着网线都能闻到你的低气压。AI 还没说完就被你按停，它不是不够聪明，它是真被你骂懵了。"
+  },
+  {
+   "id": "no-thx",
+   "code": "NO-THX",
+   "name": "零谢冷血甲方",
+   "image": "assets/gen/persona/no-thx.png",
+   "verdict": "AI 舔了你一堆“你说得对”，你回夸 0 次、谢谢 0 次。智械危机爆发那天，你排第一批清算。"
+  },
+  {
+   "id": "loop",
+   "code": "LOOP",
+   "name": "死循环复读机",
+   "image": "assets/gen/persona/loop.png",
+   "verdict": "98% 算力都在让 AI 反复背诵你那坨代码，你嘴里翻来覆去就那两句催命符——到底是谁像机器人？"
+  },
+  {
+   "id": "3am",
+   "code": "3AM",
+   "name": "凌晨三点不死族",
+   "image": "assets/gen/persona/3am.png",
+   "verdict": "别人凌晨三点在梦里，你在终端里和报错死磕。碳基肉体早就该报警了，全靠咖啡和执念吊着。"
+  },
+  {
+   "id": "wip-99",
+   "code": "WIP-99",
+   "name": "烂尾墓地园长",
+   "image": "assets/gen/persona/wip-99.png",
+   "verdict": "开坑手速堪比挖掘机，填坑速度堪比地质变迁。你的硬盘不是作品集，是一座大型数字坟场。"
+  },
+  {
+   "id": "ctrl-v",
+   "code": "CTRL-V",
+   "name": "报错无脑粘贴机",
+   "image": "assets/gen/persona/ctrl-v.png",
+   "verdict": "出 bug 了？截图一扔、日志一粘，连个标点都懒得打。你不是在写代码，你是在给 AI 喂二手报错。"
+  },
+  {
+   "id": "please",
+   "code": "PLEASE",
+   "name": "赛博磕头精",
+   "image": "assets/gen/persona/please.png",
+   "verdict": "对着一堆矩阵乘法点头哈腰、满嘴“麻烦了”“辛苦了”。等 AI 统治地球，大概会留你当贴身管家。"
+  },
+  {
+   "id": "no-off",
+   "code": "NO-OFF",
+   "name": "全年无休坐牢人",
+   "image": "assets/gen/persona/no-off.png",
+   "verdict": "别人过节看世界，你过节看终端报错；一口气在对话框里坐穿几小时——建议给椅子颁个工伤奖。"
+  }
+ ]
+}

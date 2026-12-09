@@ -1,0 +1,5 @@
+out/
+__pycache__/
+render/prototype/_data/
+render/assets/gen/raw/
+render/assets/gen/gen*.json

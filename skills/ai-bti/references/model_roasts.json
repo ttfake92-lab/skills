@@ -1,0 +1,60 @@
+{
+  "_note": "Display labels and witty roasts for favorite models and AI agents used in analyze.py & compose.py.",
+  "models": [
+    {
+      "patterns": ["claude-opus", "opus-5", "opus-4", "opus"],
+      "label_prefix": "Claude ",
+      "roast": "Claude 很好用吧？躲风控也没少下功夫吧？"
+    },
+    {
+      "patterns": ["claude-sonnet", "sonnet"],
+      "label_prefix": "Claude ",
+      "roast": "又稳又能打的性价比之神，就是别一不留神又被风控盯上。"
+    },
+    {
+      "patterns": ["claude-haiku", "haiku"],
+      "label_prefix": "Claude ",
+      "roast": "轻量快枪手，主打一个省钱又丝滑。"
+    },
+    {
+      "patterns": ["gpt-6.2", "gpt-6", "astra"],
+      "label_prefix": "",
+      "roast": "6.2 满意吗？现在还爱得动吗？"
+    },
+    {
+      "patterns": ["gpt-5", "gpt-4", "o3", "o4", "codex"],
+      "label_prefix": "",
+      "roast": "老牌主力在线兜底，关键时刻还是愿意把代码交给它。"
+    },
+    {
+      "patterns": ["deepseek"],
+      "label_prefix": "",
+      "roast": "思考过程写得比论文还细，国产推理之光用着真香吧？"
+    },
+    {
+      "patterns": ["kimi"],
+      "label_prefix": "",
+      "roast": "长上下文给得大方，整堆文件丢进去眼睛都不眨一下。"
+    },
+    {
+      "patterns": ["gemini"],
+      "label_prefix": "",
+      "roast": "百万上下文加全家桶伺候，用习惯了真回不去。"
+    },
+    {
+      "patterns": ["minimax"],
+      "label_prefix": "",
+      "roast": "国产黑马都被你挖出来重度用了，挺懂行情啊。"
+    }
+  ],
+  "model_default": "这一年它陪你啃下了最多的硬骨头，算得上是头号主力。",
+  "agents": {
+    "claude-code": "终端里的头号战友——Claude 好用是真好用，躲风控也确实没少操心。",
+    "codex": "6.2 满意吗？一口气吞完整个仓库的时候，现在还爱得动吗？",
+    "kimi-code": "长文本和国产丝滑体验双修，关键还不用天天提心吊胆怕封号。",
+    "deepseek-harness": "高性价比硬核推理搭子，烧起 token 来钱包一点不慌。",
+    "gemini-cli": "终端直连 Google 生态，清爽干脆。",
+    "antigravity": "多任务并行调度开挂体验，恨不得再多开几个分身帮你干活。",
+    "default": "它成了你今年最顺手的 AI 搭档。"
+  }
+}

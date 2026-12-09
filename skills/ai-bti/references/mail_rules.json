@@ -1,0 +1,327 @@
+{
+  "_note": "Rules for scripts/collect_mail.py. All vendor matching, Claude ban/appeal/refund detection, currency conversion, and Gmail search queries live here.",
+  "fx_to_usd": {
+    "USD": 1.0,
+    "US$": 1.0,
+    "CNY": 0.138,
+    "RMB": 0.138,
+    "EUR": 1.08,
+    "GBP": 1.27,
+    "HKD": 0.128,
+    "JPY": 0.0065,
+    "SGD": 0.74
+  },
+  "usd_to_cny": 7.25,
+  "ban_dedup_days": 14,
+  "claude_ban": {
+    "sender_keywords": ["anthropic.com", "claude.ai"],
+    "brand_keywords": ["anthropic", "claude"],
+    "ban_phrases": [
+      "account has been disabled",
+      "your account has been suspended",
+      "account disabled",
+      "account suspended",
+      "account has been terminated",
+      "terminated your account",
+      "revoked your access",
+      "revoked access",
+      "deactivated",
+      "supported countries policy",
+      "acceptable use policy",
+      "violation of our usage policy",
+      "restrictions on your account",
+      "unable to verify your account",
+      "账号已被停用",
+      "账号已封禁",
+      "封号"
+    ],
+    "appeal_received_phrases": [
+      "received your request for a review",
+      "appeal has been received",
+      "reviewing your appeal",
+      "收到您的申诉"
+    ],
+    "appeal_denied_phrases": [
+      "cannot reinstate",
+      "unable to reinstate",
+      "decided to uphold",
+      "remain disabled",
+      "will remain suspended",
+      "unable to restore",
+      "uphold the suspension",
+      "维持原判"
+    ],
+    "appeal_reinstated_phrases": [
+      "reinstated",
+      "restored your account",
+      "reactivated",
+      "lifted the suspension",
+      "unbanned",
+      "已恢复"
+    ],
+    "refund_phrases": [
+      "refund",
+      "refunded",
+      "credited back",
+      "退款",
+      "已退回"
+    ],
+    "false_positive_phrases": [
+      "newsletter",
+      "changelog",
+      "introducing claude",
+      "new model",
+      "webinar",
+      "private beta program",
+      "security alert",
+      "one-time passcode",
+      "your secure link"
+    ]
+  },
+  "vendors": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic / Claude",
+      "domains": ["anthropic.com", "claude.ai", "mail.anthropic.com"],
+      "keywords": ["anthropic", "claude pro", "claude max", "claude code", "claude.ai"],
+      "category": "llm"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI / ChatGPT",
+      "domains": ["openai.com", "tm.openai.com", "email.openai.com"],
+      "keywords": ["openai", "chatgpt plus", "chatgpt pro", "chatgpt team", "openai api"],
+      "category": "llm"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "domains": ["cursor.com", "cursor.sh", "anysphere.inc"],
+      "keywords": ["cursor pro", "cursor ultra", "cursor business", "anysphere"],
+      "category": "coding"
+    },
+    {
+      "id": "google_ai",
+      "name": "Google AI / Gemini",
+      "domains": ["google.com", "payments.google.com"],
+      "keywords": ["google one ai", "gemini advanced", "google ai pro", "google ai ultra", "gemini code assist", "aistudio"],
+      "category": "llm"
+    },
+    {
+      "id": "github_copilot",
+      "name": "GitHub Copilot",
+      "domains": ["github.com"],
+      "keywords": ["github copilot", "copilot pro", "copilot individual"],
+      "category": "coding"
+    },
+    {
+      "id": "windsurf",
+      "name": "Windsurf / Codeium",
+      "domains": ["windsurf.com", "codeium.com"],
+      "keywords": ["windsurf", "codeium"],
+      "category": "coding"
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "domains": ["perplexity.ai"],
+      "keywords": ["perplexity pro", "perplexity"],
+      "category": "search"
+    },
+    {
+      "id": "midjourney",
+      "name": "Midjourney",
+      "domains": ["midjourney.com"],
+      "keywords": ["midjourney"],
+      "category": "image"
+    },
+    {
+      "id": "poe",
+      "name": "Poe",
+      "domains": ["poe.com", "quora.com"],
+      "keywords": ["poe subscription", "poe.com"],
+      "category": "llm"
+    },
+    {
+      "id": "replit",
+      "name": "Replit",
+      "domains": ["replit.com"],
+      "keywords": ["replit core", "replit"],
+      "category": "coding"
+    },
+    {
+      "id": "vercel_v0",
+      "name": "v0 / Vercel",
+      "domains": ["vercel.com", "v0.dev"],
+      "keywords": ["v0 premium", "v0 pro", "vercel"],
+      "category": "coding"
+    },
+    {
+      "id": "lovable",
+      "name": "Lovable",
+      "domains": ["lovable.dev", "gptengineer.app"],
+      "keywords": ["lovable"],
+      "category": "coding"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "domains": ["openrouter.ai"],
+      "keywords": ["openrouter"],
+      "category": "api"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "domains": ["deepseek.com"],
+      "keywords": ["deepseek"],
+      "category": "llm"
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi / 月之暗面",
+      "domains": ["moonshot.cn", "kimi.ai", "kimi.com"],
+      "keywords": ["kimi", "moonshot"],
+      "category": "llm"
+    },
+    {
+      "id": "siliconflow",
+      "name": "SiliconFlow",
+      "domains": ["siliconflow.cn", "siliconflow.com"],
+      "keywords": ["siliconflow", "硅基流动"],
+      "category": "api"
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs",
+      "domains": ["elevenlabs.io"],
+      "keywords": ["elevenlabs"],
+      "category": "audio"
+    },
+    {
+      "id": "runway",
+      "name": "Runway",
+      "domains": ["runwayml.com"],
+      "keywords": ["runway"],
+      "category": "video"
+    },
+    {
+      "id": "suno",
+      "name": "Suno",
+      "domains": ["suno.com", "suno.ai"],
+      "keywords": ["suno"],
+      "category": "audio"
+    },
+    {
+      "id": "heygen",
+      "name": "HeyGen",
+      "domains": ["heygen.com"],
+      "keywords": ["heygen"],
+      "category": "video"
+    },
+    {
+      "id": "dreamina",
+      "name": "即梦 / Dreamina",
+      "domains": ["capcut.com", "dreamina.capcut.com", "jianying.com"],
+      "keywords": ["dreamina", "即梦"],
+      "category": "video"
+    },
+    {
+      "id": "fishaudio",
+      "name": "Fish Audio",
+      "domains": ["fish.audio"],
+      "keywords": ["fish audio", "fish.audio"],
+      "category": "audio"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax / 海螺",
+      "domains": ["minimaxi.com", "hailuoai.com"],
+      "keywords": ["minimax", "hailuo"],
+      "category": "video"
+    }
+  ],
+  "billing_signals": {
+    "charge_phrases": [
+      "receipt",
+      "invoice",
+      "payment received",
+      "thank you for your payment",
+      "your payment",
+      "amount paid",
+      "total paid",
+      "charged",
+      "billing statement",
+      "subscription renewed",
+      "order confirmation",
+      "收据",
+      "账单",
+      "发票",
+      "付款成功",
+      "续费成功",
+      "扣款"
+    ],
+    "refund_phrases": [
+      "refund",
+      "refunded",
+      "credit note",
+      "credited back",
+      "退款",
+      "已退回"
+    ],
+    "ignore_phrases": [
+      "payment failed",
+      "declined",
+      "unsuccessful",
+      "failed to process",
+      "upcoming renewal",
+      "will renew",
+      "reminder",
+      "trial ending",
+      "verify your email",
+      "magic link",
+      "one-time passcode",
+      "security alert",
+      "sign in",
+      "transaction summary",
+      "monthly summary",
+      "is now free",
+      "now free",
+      "newsletter"
+    ],
+    "ignore_sender_domains": [
+      "link.com",
+      "substack.com",
+      "beehiiv.com",
+      "news.agensi.io",
+      "news.agentmail.to",
+      "news.ycombinator.com"
+    ],
+    "subject_charge_phrases": [
+      "receipt",
+      "invoice",
+      "payment",
+      "charged",
+      "order",
+      "billing",
+      "subscription",
+      "收据",
+      "账单",
+      "发票",
+      "付款",
+      "扣款"
+    ],
+    "welcome_phrases": [
+      "welcome to",
+      "get started",
+      "thanks for signing up",
+      "your account is ready",
+      "欢迎使用"
+    ]
+  },
+  "gmail_queries": {
+    "claude_ban": "(from:anthropic.com OR from:claude.ai OR \"Anthropic\" OR \"Claude\") (suspended OR disabled OR terminated OR revoked OR appeal OR reinstate OR \"usage policy\" OR \"supported countries\" OR refund) {after}",
+    "ai_billing": "(receipt OR invoice OR \"amount paid\" OR \"payment received\" OR \"your payment\" OR refund OR billing OR 账单 OR 收据 OR 付款) (anthropic OR claude OR openai OR chatgpt OR cursor OR \"github copilot\" OR windsurf OR perplexity OR midjourney OR openrouter OR \"google one\" OR gemini OR deepseek OR kimi OR elevenlabs OR suno OR runway OR heygen OR poe OR replit OR lovable OR fish.audio OR minimax) {after}",
+    "ai_welcome": "(subject:welcome OR \"get started\" OR \"thanks for signing up\") (anthropic OR claude OR openai OR cursor OR windsurf OR perplexity OR midjourney OR openrouter OR deepseek OR kimi OR suno OR elevenlabs OR heygen OR lovable OR replit) {after}"
+  }
+}

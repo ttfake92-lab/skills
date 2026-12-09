@@ -1,0 +1,79 @@
+{
+  "_note": "Public yardsticks for the rank page (\"超过了 X% 的人\"). These are rough on purpose: fun > accuracy, but every number here has a source, and the page always says 粗估. Distributions are log-normal fits to the published figures.",
+  "claude_code_daily_usd": {
+    "label": "Claude Code 程序员",
+    "what": "API-equivalent spend per active day",
+    "published": {"mean_usd": 13, "p90_usd": 30},
+    "fit": {"median": 5.7, "sigma": 1.28},
+    "fit_note": "log-normal with mean 13 and p90 ~30 (sigma at its max for that ratio)",
+    "source": "Anthropic, Claude Code docs, Manage costs (revised Apr 2026): ~$13 per developer per active day, below $30 for 90% of users",
+    "source_short": "Anthropic 公布：开发者日均约 $13，九成人每天不到 $30",
+    "url": "https://docs.anthropic.com/en/docs/claude-code/costs"
+  },
+  "chatgpt_daily_tokens": {
+    "label": "ChatGPT 用户",
+    "what": "tokens per day of a typical ChatGPT user",
+    "published": {"prompts_per_day": 2500000000, "weekly_users": 800000000},
+    "assume_tokens_per_prompt": 1000,
+    "fit": {"mean": 3125, "sigma": 1.5},
+    "fit_note": "2.5B prompts a day / 800M weekly users ≈ 3 prompts a day each, ~1,000 tokens per round trip (assumption); sigma assumed",
+    "source": "OpenAI via Axios (Jul 2025): 2.5B prompts a day; OpenAI: 800M weekly users",
+    "source_short": "OpenAI 公布：每天 25 亿条消息、8 亿周活",
+    "url": "https://www.ghacks.net/2025/07/22/chatgpt-users-are-sending-2-5-billion-prompts-a-day/"
+  },
+  "night_owl_share": {
+    "label": "AI 熬夜党",
+    "what": "share of sessions active during 00:00–05:00",
+    "fit": {"median": 0.045, "sigma": 1.15},
+    "fit_note": "rough developer night-coding prior (~4.5% median midnight session share); marked 粗估",
+    "source_short": "基于常规开发者作息分布粗估，别较真"
+  },
+  "monthly_ai_spend_usd": {
+    "label": "付费 AI 玩家",
+    "what": "monthly out-of-pocket subscription spend in USD",
+    "fit": {"median": 20.0, "sigma": 1.05},
+    "fit_note": "anchored on $20/mo single standard subscription (Plus/Pro) as median paid user",
+    "source_short": "以单份主流 $20/月订阅作中位基准粗估"
+  },
+  "regions": {
+    "Asia/Shanghai": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "Asia/Chongqing": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "Asia/Harbin": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "Asia/Urumqi": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "Asia/Hong_Kong": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "Asia/Taipei": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "Asia/Macau": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "CST": {"name": "东八区", "group": "东八区 AI 卷王", "tag": "东八区"},
+    "Asia/Tokyo": {"name": "东九区", "group": "东亚熬夜战线", "tag": "东九区"},
+    "Asia/Seoul": {"name": "东九区", "group": "东亚熬夜战线", "tag": "东九区"},
+    "America/": {"name": "北美时区", "group": "硅谷作息同好", "tag": "北美区"},
+    "Europe/": {"name": "欧洲时区", "group": "欧洲打工人", "tag": "欧洲区"},
+    "default": {"name": "本时区", "group": "同区 AI 玩家", "tag": "本时区"}
+  },
+  "tiers": {
+    "tokens": [
+      {"min": 0.95, "tier": "碳基显卡", "roast": "你不是在用 AI，你是在给数据中心交保护费"},
+      {"min": 0.80, "tier": "Anthropic 股东", "roast": "各大模型厂财报里的活跃度，有你一份汗马功劳"},
+      {"min": 0.50, "tier": "重度赛博民工", "roast": "比一半开发者更能烧，离矿场大户还差一口气"},
+      {"min": 0.00, "tier": "低碳节能标兵", "roast": "你是那种会顺手关掉无用窗口的稀有物种"}
+    ],
+    "region": [
+      {"min": 0.92, "tier": "地区卷王", "roast": "同区的人还在睡觉或摸鱼，你的显卡和灵魂都在冒烟"},
+      {"min": 0.75, "tier": "高产赛博社畜", "roast": "放在这一片时区里，你属于 AI 离职名单的前排常客"},
+      {"min": 0.45, "tier": "标准时区选手", "roast": "跟得上同区大部队节奏，偶尔也卷一卷"},
+      {"min": 0.00, "tier": "反内卷先行者", "roast": "大家都在拿命卷，只有你在悄悄保护发际线"}
+    ],
+    "night": [
+      {"min": 0.90, "tier": "凌晨首席值班员", "roast": "别人和 AI 说早安，你和 AI 一起看凌晨四点的报错"},
+      {"min": 0.70, "tier": "资深夜猫子", "roast": "黑眼圈和 Git 提交时间线高度重合，建议查查褪黑素"},
+      {"min": 0.40, "tier": "间歇性修仙党", "roast": "白天装作正常人，一到深夜手就忍不住敲终端"},
+      {"min": 0.00, "tier": "阳间作息保护动物", "roast": "太阳落山就下班，AI 圈里难得一见的正常人类"}
+    ],
+    "spend": [
+      {"min": 0.90, "tier": "赛博头号金主", "roast": "别的开发者在写代码，你在给半个硅谷和国产大模型发工资"},
+      {"min": 0.70, "tier": "AI 全家桶赞助商", "roast": "订阅开得比健身房年卡还积极，关键是你是真用"},
+      {"min": 0.40, "tier": "精打细算订阅党", "roast": "该花花该薅薅，每一分订阅费都要榨出残余价值"},
+      {"min": 0.00, "tier": "白嫖美学大师", "roast": "用最克制的预算撬动 AI 干活，主打一个性价比"}
+    ]
+  }
+}

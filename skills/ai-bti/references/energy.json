@@ -1,0 +1,62 @@
+{
+  "_note": "ORDER-OF-MAGNITUDE ESTIMATES, editable: change wh_per_1k_tokens here or pass analyze.py --energy <file>. No lab publishes per-token energy for agentic coding. Anchors below are per chat prompt; an agentic request is far larger, so we scale per token and keep a 10x low/high band. Cache reads skip most compute, so they get ~1/10 of uncached input. Always print results as '估算' with the range and cite the sources.",
+  "wh_per_1k_tokens": {
+    "output": {
+      "low": 0.3,
+      "high": 3.0
+    },
+    "input": {
+      "low": 0.03,
+      "high": 0.3
+    },
+    "cache_write": {
+      "low": 0.03,
+      "high": 0.3
+    },
+    "cache_read": {
+      "low": 0.003,
+      "high": 0.03
+    }
+  },
+  "grid_kg_co2_per_kwh": 0.55,
+  "equivalents_wh": {
+    "kettle_boil_1_5L": 140,
+    "phone_full_charge": 15,
+    "aircon_1h_1_5hp": 1100,
+    "ebike_full_charge": 500,
+    "led_bulb_10w_hour": 10
+  },
+  "sources": [
+    {
+      "name": "Epoch AI, How much energy does ChatGPT use? (2025-02): ~0.3 Wh per typical GPT-4o query",
+      "url": "https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use"
+    },
+    {
+      "name": "Google, Measuring the environmental impact of AI inference (2025-08): 0.24 Wh per median Gemini text prompt",
+      "url": "https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference"
+    }
+  ],
+  "source_short": "系数参考 Epoch AI（2025）与 Google（2025）的单次问答能耗，按 token 放大，区间差 10 倍",
+  "equivalents_label": {
+    "kettle_boil_1_5L": [
+      "烧开水",
+      "壶"
+    ],
+    "phone_full_charge": [
+      "给手机充满电",
+      "次"
+    ],
+    "aircon_1h_1_5hp": [
+      "开空调（1.5 匹）",
+      "小时"
+    ],
+    "ebike_full_charge": [
+      "给电动车充满电",
+      "次"
+    ],
+    "led_bulb_10w_hour": [
+      "点亮一盏 10W 灯泡",
+      "小时"
+    ]
+  }
+}

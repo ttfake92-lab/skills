@@ -1,0 +1,155 @@
+{
+ "_note": "AI-BTI axis definitions. score = 0..100 toward the SECOND pole; >= cut picks the second letter. Cuts are first-guess calibrations from one prototype machine: retune once more users run it. Each pole: letter, English word (what the letter stands for), title, gloss (2-4 字 plain meaning shown on the chart).",
+ "axes": [
+  {
+   "key": "landing",
+   "name": "落地度",
+   "poles": [
+    {
+     "letter": "B",
+     "title": "键盘帕鲁",
+     "word": "Builder",
+     "gloss": "真动手"
+    },
+    {
+     "letter": "D",
+     "title": "空气架构师",
+     "word": "Dreamer",
+     "gloss": "光画饼"
+    }
+   ],
+   "metric": "share of human-driven sessions that changed nothing (no file writes, no commits)",
+   "cut": 50
+  },
+  {
+   "key": "temper",
+   "name": "脾气值",
+   "poles": [
+    {
+     "letter": "P",
+     "title": "赛博磕头精",
+     "word": "Polite",
+     "gloss": "客客气气"
+    },
+    {
+     "letter": "R",
+     "title": "冷血监工",
+     "word": "Rude",
+     "gloss": "张嘴就骂"
+    }
+   ],
+   "metric": "rage / (rage + polite) over prompts, plus interrupts and rejections as rage, Laplace-smoothed",
+   "cut": 50
+  },
+  {
+   "key": "clock",
+   "name": "作息表",
+   "poles": [
+    {
+     "letter": "S",
+     "title": "阳间碳基人",
+     "word": "Sunny",
+     "gloss": "白天干活"
+    },
+    {
+     "letter": "M",
+     "title": "阴间夜游神",
+     "word": "Midnight",
+     "gloss": "半夜上头"
+    }
+   ],
+   "metric": "weighted share of prompts sent 00-05 (x1.0) and 22-24 (x0.5), scaled so 25% night = 100",
+   "cut": 40
+  },
+  {
+   "key": "focus",
+   "name": "专注度",
+   "poles": [
+    {
+     "letter": "F",
+     "title": "死磕撞墙狂",
+     "word": "Focused",
+     "gloss": "死磕一个"
+    },
+    {
+     "letter": "W",
+     "title": "赛博挖坑王",
+     "word": "Wanderer",
+     "gloss": "到处挖坑"
+    }
+   ],
+   "metric": "1 - share of prompts in the top project, blended with new-projects-per-week and env-fiddling share",
+   "cut": 45
+  }
+ ],
+ "rage_words": [
+  "不对",
+  "不行",
+  "重写",
+  "错了",
+  "怎么又",
+  "又错",
+  "又不",
+  "怎么回事",
+  "搞什么",
+  "什么鬼",
+  "垃圾",
+  "傻",
+  "离谱",
+  "无语",
+  "崩溃",
+  "到底",
+  "为什么还",
+  "我说了",
+  "跟你说了",
+  "有问题",
+  "没用",
+  "失败了",
+  "？？",
+  "??",
+  "！！",
+  "!!",
+  "wtf",
+  "wrong"
+ ],
+ "polite_words": [
+  "请",
+  "麻烦",
+  "谢谢",
+  "感谢",
+  "辛苦",
+  "好的",
+  "可以的",
+  "很好",
+  "太好了",
+  "完美",
+  "棒",
+  "不错",
+  "thanks",
+  "thank you",
+  "please",
+  "great",
+  "nice"
+ ],
+ "nag_phrases": [
+  "继续",
+  "还是不行",
+  "还是不对",
+  "你再看看",
+  "再看看",
+  "再试试",
+  "再试一次",
+  "重新来",
+  "重来",
+  "不对",
+  "还是报错",
+  "又报错",
+  "没反应",
+  "怎么又",
+  "接着做",
+  "接着来",
+  "go on",
+  "continue",
+  "try again"
+ ]
+}

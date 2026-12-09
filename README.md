@@ -53,9 +53,11 @@ npx skills@latest add ttfake92-lab/skills
 - **[yyl-disk-cleaner-cat](./skills/yyl-disk-cleaner-cat/SKILL.md)** — macOS disk cleanup with a pixel-art cat. Scans developer caches, system caches, large files, performance metrics, and network diagnostics. Presents an interactive pixel-art web page where you confirm deletions — a blue-white cat physically walks through a hand-drawn apartment, sweeping dust piles in real-time as files are permanently removed. Includes persistent memory across sessions.
 - **[macos-migration](./skills/macos-migration/SKILL.md)** — Two-phase macOS migration assistant. On the old Mac it scans Homebrew packages, App Store / manual apps, npm/uv/pip/go tools, dotfiles, editor extensions, fonts, and launch agents into a JSON manifest; on the new Mac it reads the manifest and restores everything (batch Homebrew install, config files, Library data from Time Machine), then reports what needs manual handling. Requires a full Time Machine backup up front and asks before collecting secrets like SSH keys.
 - **[claude-local-reset](./skills/claude-local-reset/SKILL.md)** — Back up and reset Claude Desktop local state on macOS and Windows, optionally rotate Claude Code local identity, then check exit IP, DNS/WebRTC, proxy and relay leftovers. Delivers an HTML receipt and a risk-reduction guide. It does not unban an account or prove the server forgot the device. Linux is not supported. Install this skill alone with `npx skills add ttfake92-lab/skills --skill claude-local-reset`.
+- **[ai-bti](./skills/ai-bti/SKILL.md)** — Local-first AI annual wrapped & cyber-personality report ("AI-BTI"). After explicit two-layer privacy consent, scans local logs and git repos across your AI coding agents (Claude Code, Codex, Kimi Code, DeepSeek Harness, Gemini CLI, Antigravity, etc.) plus optional read-only mail billing & Claude ban notifications. Uncovers hidden habits, standout moments, multi-board ranks, 16 distinct archetypes, and 12 hidden concurrent persona red stamps with custom dark thermal-imaging specimens. Renders an interactive thermal-camera H5 experience with one-click 9:16 image card and MP4 video export. Needs Python 3.10+ and Node 22+ (Chrome & ffmpeg for video/card export). Install this skill alone with `npx skills add ttfake92-lab/skills --skill ai-bti`.
 
 ### New Skill
 
+- `ai-bti` has been added: local-first AI annual personality report with 16 archetypes, 12 hidden concurrent persona red stamps + thermal-imaging specimens, optional read-only mail billing/ban analysis, and one-click share card / MP4 video export. Install it alone with `npx skills add ttfake92-lab/skills --skill ai-bti`.
 - `yyl-terrain-doc` has been added: 3D-terrain geography and history explainers, packaged from the film "What if there were no Qinling Mountains". After installing, run `python3 <skill>/scripts/setup.py` in your own terminal to add your Breeze and TikHub keys.
 - `claude-local-reset` has been added for macOS and Windows. It archives allowlisted Claude Desktop state, can rotate Claude Code local identity when asked, and writes an offline HTML receipt. It does not promise to lift an account restriction. Install it alone with `npx skills add ttfake92-lab/skills --skill claude-local-reset`.
 - `yyl-video-prompt` has been added. It merges `AI-video-prompt` and `mx-shell-prompt` into one skill with two modes, short-video and cinematic drama. The two older skills have been removed — if you installed them before, switch to `yyl-video-prompt`.
@@ -63,7 +65,7 @@ npx skills@latest add ttfake92-lab/skills
 
 ### Skills Overview
 
-This repository includes twelve skills — eight for content creation, one for education/decision support, and three for system tools:
+This repository includes thirteen skills — eight for content creation, one for education/decision support, and four for system tools:
 
 | Skill | What It Does | Best For |
 |------|--------------|----------|
@@ -79,6 +81,7 @@ This repository includes twelve skills — eight for content creation, one for e
 | `claude-local-reset` | Archives allowlisted Claude Desktop state on macOS or Windows, optionally rotates Claude Code local identity, and writes an HTML network-check receipt. | Resetting local Claude state, checking proxy or relay leftovers, or walking through the first-use and previously-restricted guide. |
 | `archival-fragments` | Idea or script to finished film: verifies deps, breaks the script into story/visuals/rhythm, chains keyframes, generates shot by shot on MiniMax H3, narrates and assembles. | Explainer shorts, news commentary, paper-collage editorial style, first-last-frame workflows. |
 | `archival-fragments-lite` | Same style and method, no tool lock-in: chain N+1 distinct reference images, generate each shot from two adjacent ones. | Anyone with an image model and a video tool that supports first-and-last-frame. Start here. |
+| `ai-bti` | Local-first AI annual wrapped & cyber-personality report: scans local AI agent logs, git repos, and optional mail billing/bans; renders an interactive thermal H5 with 16 archetypes, 12 hidden concurrent persona red stamps + specimens, and card/MP4 export. | Developers and heavy AI users who want a shareable annual AI usage report and cyber-personality test. |
 
 ### How To Choose
 
@@ -103,6 +106,8 @@ Use **archival-fragments** when you want a finished short film, not just prompts
 Use **macos-migration** when you're setting up a new Mac or reinstalling macOS. It scans your old system into a JSON manifest, then on the new machine batch-installs Homebrew packages and restores configs and Library data from Time Machine, never overwriting existing files and reporting everything that needs manual handling.
 
 Use **claude-local-reset** when you want a fresh Claude Desktop local state, or a read-only check of exit IP, DNS/WebRTC, proxy and relay leftovers, on macOS or Windows. It keeps a local rollback archive and an HTML receipt. It does not unban an account. Do not use it on Linux.
+
+Use **ai-bti** when you want a shareable, local-first annual review of how you actually work with AI coding agents. Everything stays on your machine with explicit two-layer privacy consent and automatic redaction, surfacing your unnoticed habits, real moments, 16 archetypes, and 12 hidden concurrent persona red stamps with thermal-imaging specimens — exportable as PNG cards or a 9:16 MP4 video.
 
 ### Example Workflow
 
@@ -167,9 +172,11 @@ npx skills@latest add ttfake92-lab/skills
 - **[yyl-disk-cleaner-cat](./skills/yyl-disk-cleaner-cat/SKILL.md)** — macOS 磁盘清理小猫。扫描开发者缓存、系统缓存、大文件、性能指标和网络状态，打开一个像素风网页让你勾选确认——确认后一只蓝白小猫在手绘公寓里一间间走、实时打扫灰尘堆。带持续记忆：偏好、永不清理列表、历史清理记录跨会话保留。
 - **[macos-migration](./skills/macos-migration/SKILL.md)** — macOS 系统迁移助手，两阶段设计。旧系统上把 Homebrew 软件、App Store/手动安装的应用、npm/uv/pip/go 工具、dotfiles、编辑器扩展、字体、自启动服务扫描成一份 JSON 清单；新系统上读清单逐步还原（Homebrew 批量安装、配置文件、从 Time Machine 恢复 Library 数据），最后输出需手动处理的差异报告。前置要求先做一次 Time Machine 全量备份，采集私钥等敏感数据前先征求确认。
 - **[claude-local-reset](./skills/claude-local-reset/SKILL.md)** — 在 macOS 与 Windows 上备份重置 Claude Desktop 本地状态，可按要求轮换 Claude Code 本地身份，并检查出口、DNS/WebRTC、代理和中转残留，交付 HTML 质检回执和防封号指南。不承诺解封，也不能证明服务器不再关联这台设备。Linux 不要套用。单独安装：`npx skills add ttfake92-lab/skills --skill claude-local-reset`。
+- **[ai-bti](./skills/ai-bti/SKILL.md)** — AI-BTI 年度赛博人格报告。征得双层隐私授权后，纯本机扫描你所有 AI Agent（Claude Code、Codex、Kimi Code、DeepSeek、Gemini CLI、Antigravity 等）的对话与 git 项目，可选只读扫描邮箱 AI 账单与 Claude 封号记录。挖出你没察觉的习惯、名场面瞬间、多维可切换榜单、16 型主类型原型 + 12 大隐藏并发人格红章与专属暗黑热成像小人标本，生成热成像互动 H5 报告，一键导出 9:16 分享卡片和带 BGM 短视频。需 Python 3.10+、Node 22+（导出卡片/视频需本机 Chrome 与 ffmpeg）。单独安装：`npx skills add ttfake92-lab/skills --skill ai-bti`。
 
 ### 新增说明
 
+- 已新增 `ai-bti`：AI-BTI 年度赛博人格报告，纯本机脱敏分析多源 AI Agent 记录，支持 16 型主类型原型、12 大隐藏并发人格红章与专属热成像标本、可选邮箱账单/封号分析，以及一键导出图片卡片和短视频。单独安装：`npx skills add ttfake92-lab/skills --skill ai-bti`。
 - 已新增 `yyl-terrain-doc`：三维地形地理历史科普片，由《如果没有秦岭》沉淀而来。安装后在自己的终端运行 `python3 <skill>/scripts/setup.py`，填入你自己的 Breeze 和 TikHub Key。
 - 已新增 `claude-local-reset`，支持 macOS 与 Windows。它归档白名单内的 Claude Desktop 本地状态，在明确要求时处理 Claude Code 本地身份，并生成离线 HTML 回执。不承诺解除账号限制。单独安装：`npx skills add ttfake92-lab/skills --skill claude-local-reset`。
 - 已新增 `yyl-video-prompt`：把 `AI-video-prompt` 和 `mx-shell-prompt` 合并成一个 Skill，分短视频和电影精品两个档位。两个旧 Skill 已从仓库下架，之前装过的话换成 `yyl-video-prompt` 即可。
@@ -177,7 +184,7 @@ npx skills@latest add ttfake92-lab/skills
 
 ### Skills 概览
 
-这个仓库目前有 12 个 skills：8 个内容创作类 + 1 个教育决策类 + 3 个系统工具类。
+这个仓库目前有 13 个 skills：8 个内容创作类 + 1 个教育决策类 + 4 个系统工具类。
 
 | Skill | 做什么 | 适合场景 |
 |------|--------|----------|
@@ -193,6 +200,7 @@ npx skills@latest add ttfake92-lab/skills
 | `claude-local-reset` | 在 macOS 或 Windows 上归档 Claude Desktop 白名单状态，可按要求轮换 Claude Code 本地身份，并生成 HTML 网络质检回执。 | 重置 Claude 本地状态、排查代理或中转残留、走首次使用或曾被限制的指南。 |
 | `archival-fragments` | 从想法或文案到成片：验环境、拆故事拆画面拆节奏、串联关键帧、H3 逐镜生成、配音、变速拼片。 | 解说短片、新闻评论、纸质拼贴编辑风格、首尾帧工作流。 |
 | `archival-fragments-lite` | 同样的风格和方法，但不绑定工具：串联 N+1 张各不相同的参考图，用相邻两张生成一镜。 | 有图片模型 + 支持首尾帧的视频工具就能用。**推荐从这个开始。** |
+| `ai-bti` | 纯本机扫描多源 AI Agent 日志、项目与可选邮箱账单/封号记录，生成热成像互动 H5 年度报告（16 型原型 + 12 大隐藏并发人格红章与标本），一键导出图片与短视频。 | 重度 AI 玩家、开发者做年度 AI 总结与可转发的赛博人格测试。 |
 
 ### 怎么选择
 
@@ -217,6 +225,8 @@ npx skills@latest add ttfake92-lab/skills
 如果你在装新 Mac 或重装系统，用 **macos-migration**。它先把旧系统扫描成一份 JSON 清单，再在新机器上批量安装 Homebrew 软件、从 Time Machine 恢复配置和 Library 数据，全程不覆盖已有文件，并把所有需手动处理的项目列成差异报告。
 
 如果你要在 macOS 或 Windows 上重开一份 Claude Desktop 本地状态，或者只读检查出口、DNS/WebRTC、代理和中转残留，用 **claude-local-reset**。它会留下本机回滚备份和 HTML 回执。它不能解封账号。Linux 不要用。
+
+如果你想盘点这一年和各个 AI Agent 相处的真实习惯与名场面，生成一份能直接发朋友圈的年度赛博人格报告，用 **ai-bti**。全部在本机脱敏处理，包含 16 型主类型原型、12 大隐藏并发人格红章与专属热成像小人标本，支持一键导出高清卡片与短视频。
 
 ### 推荐工作流
 

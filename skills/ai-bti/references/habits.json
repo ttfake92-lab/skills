@@ -1,0 +1,15 @@
+{
+  "_note": "Word lists for scripts/habits.py. Matching is case-insensitive substring unless the key says 'standalone' (then the word must stand alone between punctuation/spaces). Add words freely; keep them short and unambiguous.",
+  "regret": ["改回去", "改回来", "撤销", "回滚", "还原", "撤回", "恢复到之前", "恢复原来", "还是用之前", "还是用原来", "还是原来的", "不要了", "rollback", "revert", "undo"],
+  "give_up": ["算了", "先这样吧", "就这样吧", "以后再说", "不管了", "随便吧"],
+  "cheer": ["终于", "成功了", "太棒", "太好了", "牛", "完美", "可以了", "搞定", "好了！", "好了!", "成了", "nice", "awesome", "perfect", "yes!", "哈哈哈"],
+  "finally": ["终于"],
+  "nickname_standalone": ["兄弟", "哥们", "老哥", "大哥", "哥", "宝", "宝贝", "宝子", "亲", "亲爱的", "老师", "大佬", "老铁", "伙计", "朋友", "小可爱", "bro", "buddy", "dude", "mate"],
+  "farewell": ["谢谢", "感谢", "辛苦", "拜拜", "再见", "晚安", "下次见", "bye", "thanks", "thank you", "good night"],
+  "goodnight": ["晚安", "good night", "睡了", "去睡了", "我睡了"],
+  "error_markers": ["Traceback", "Error:", "error:", "Exception", "报错", "错误信息", "ERR!", "exit code", "FAILED", "failed with", "Cannot find", "is not defined", "undefined", "No such file", "command not found", "Uncaught", "panic:"],
+  "question_starts": ["为什么", "怎么", "如何", "是不是", "能不能", "有没有", "可不可以", "要不要", "what", "how", "why", "can you", "is it", "does"],
+  "question_ends": ["?", "？", "吗", "呢", "么", "嘛"],
+  "opener_ignore": ["[粘贴]"],
+  "essay_chars": 800
+}

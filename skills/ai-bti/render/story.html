@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>AI-BTI · 你的年度赛博人格报告</title>
+<style>
+:root {
+  --fg: #F4F1EA; --dim: rgba(244,241,234,.62); --faint: rgba(244,241,234,.2);
+  --hot: #FFE14D; --lime: #D9FF4A; --cold: #8C9BFF; --red: #FF6B4A;
+  --sans: "PingFang SC", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --cond: "Avenir Next Condensed", "Barlow Condensed", "Bahnschrift Condensed", "Arial Narrow", "PingFang SC", sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  /* one layout grid for every scene */
+  --L: clamp(20px, 5.5vw, 64px);          /* left edge of all text and visuals */
+  --R: calc(var(--L) + 28px);              /* right edge, clears the depth gauge */
+  --top: clamp(92px, 15vh, 156px);         /* portrait safe top: clears social media UI overlays (3:4 center focus) */
+  --bot: clamp(86px, 14vh, 146px);         /* portrait safe bottom: clears captions/buttons */
+  --s1: 8px; --s2: 14px; --s3: 22px;       /* spacing scale */
+}
+@media (min-aspect-ratio: 3/4) { :root { --top: clamp(64px, 9.5vh, 108px); --bot: clamp(54px, 8vh, 92px); } }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { :root { --top: max(84px, 11vh); --bot: max(56px, 7.5vh); } }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+body { color: var(--fg); font-family: var(--sans); -webkit-font-smoothing: antialiased; touch-action: none; user-select: none; -webkit-user-select: none; }
+#app { position: fixed; inset: 0; overflow: hidden; }
+/* the cover photo sits under the world; on the first swipe the world opens inside the laptop screen and grows to fill the view */
+#cover { position: absolute; inset: 0; overflow: hidden; }
+#cover .photo { position: absolute; inset: 0; background: url("assets/gen/cover.jpg") center/cover no-repeat; will-change: transform; }
+#world { position: absolute; inset: 0; isolation: isolate; }
+#world > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#world .boot { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(circle at var(--bx, 30%) var(--by, 47%), #fffdf8, #f6efe4 40%, #e9dccb); }
+#scrim { position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 34%), linear-gradient(0deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 28%); }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { #scrim { background: linear-gradient(90deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 44%), linear-gradient(0deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 22%); } }
+#grain { position: absolute; inset: -50%; z-index: 40; pointer-events: none; opacity: .15; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>");
+  animation: grain .5s steps(4) infinite; }
+@keyframes grain { 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -2%); } }
+
+/* ---------- type: slanted, compressed, heavy sans ---------- */
+.wm { font-family: var(--cond); font-weight: 800; font-style: italic; letter-spacing: -.02em; line-height: .86; display: inline-block; padding-right: .14em; transform: skewX(-6deg) scaleX(.9); transform-origin: 0 100%; white-space: nowrap; }
+.zh { font-family: var(--sans); font-weight: 600; display: inline-block; padding-right: .12em; transform: skewX(-10deg) scaleX(.86); transform-origin: 0 100%; letter-spacing: -.01em; width: max-content; max-width: calc(100% / .86 - 24px); text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+.k { display: block; font: 500 clamp(12.5px, min(3.2vw, 1.9vh), 16px)/1.45 var(--sans); color: var(--dim); margin-bottom: var(--s1); }
+.mono { font: 500 12px/1.6 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.h1 { font-size: clamp(26px, min(8.2vw, 6vh), 58px); line-height: 1.12; }
+.hero { font-size: clamp(38px, min(13.5vw, 10vh), 104px); line-height: 1.02; white-space: nowrap; }
+.num { font-size: clamp(64px, min(24vw, 18vh), 188px); }
+.unit { font-size: clamp(18px, min(5.5vw, 3.2vh), 26px); margin-left: 10px; white-space: nowrap; }
+.p { display: block; font: 500 clamp(14px, min(3.8vw, 2.25vh), 19px)/1.5 var(--sans); margin-top: var(--s2); max-width: 30em; text-wrap: pretty; }
+.n { display: block; font: 500 clamp(12.5px, min(3.2vw, 1.85vh), 15.5px)/1.5 var(--sans); color: var(--dim); margin-top: var(--s1); max-width: 32em; text-wrap: pretty; }
+.p:empty, .n:empty, .k:empty { display: none; }
+.lime { color: var(--lime); } .hot { color: var(--hot); } .cold { color: var(--cold); } .red { color: var(--red); }
+@media (min-width: 900px) and (min-height: 760px) { .p { font-size: 21px; } .k { font-size: 17px; } .n { font-size: 16px; } .mono { font-size: 12.5px; } }
+
+/* ---------- HUD ---------- */
+#hud { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+#hud .bar { position: absolute; left: var(--L); right: var(--L); top: calc(16px + env(safe-area-inset-top)); height: 30px; display: flex; justify-content: space-between; align-items: center; }
+#hud .bar .wm { font-size: 22px; }
+#hud .bar > span { flex: none; white-space: nowrap; }
+#hud .loc { text-align: right; line-height: 1.45; white-space: nowrap; min-width: 0; }
+#hud .loc b { display: block; font-weight: 500; color: var(--lime); }
+#music { pointer-events: auto; cursor: pointer; margin-left: 12px; background: none; border: 0; color: var(--dim); padding: 6px 4px; vertical-align: 4px; }
+#music.off { text-decoration: line-through; opacity: .5; }
+#gauge { position: absolute; right: calc(var(--L) - 16px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
+#gauge .gi { position: relative; background: none; border: 0; padding: 3px 4px 3px 14px; display: flex; align-items: center; justify-content: flex-end; pointer-events: none; }
+#gauge .gi i { display: block; width: 10px; height: 1.5px; background: var(--faint); transition: width .4s, background .4s, height .2s; }
+#gauge .gi.on i { width: 26px; background: var(--lime); } #gauge .gi.past i { background: rgba(244,241,234,.45); }
+#gauge.jumpable .gi { pointer-events: auto; cursor: pointer; }
+#gauge.jumpable .gi:hover i { width: 28px; height: 2.5px; background: var(--lime); }
+#gauge.jumpable .gi::before { content: attr(data-name); position: absolute; right: 34px; top: 50%; transform: translateY(-50%); background: rgba(6,6,12,.88); border: 1px solid var(--faint); color: var(--fg); padding: 2px 7px; border-radius: 4px; font: 500 11px/1.3 var(--sans); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .18s; }
+#gauge.jumpable .gi:hover::before { opacity: 1; }
+#beats { position: absolute; left: var(--L); bottom: calc(26px + env(safe-area-inset-bottom)); display: flex; gap: 6px; }
+#beats i { width: 5px; height: 5px; border-radius: 50%; background: var(--faint); transition: background .4s, transform .4s; }
+#beats i.on { background: var(--lime); transform: scale(1.4); }
+#hint { position: absolute; right: var(--L); bottom: calc(22px + env(safe-area-inset-bottom)); transition: opacity .5s; }
+#hint span { display: inline-block; }
+#hint.go span { animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateY(-5px); } }
+
+/* ---------- scenes ---------- */
+.scene { position: absolute; inset: 0; z-index: 10; visibility: hidden; pointer-events: none; }
+.scene.vis { visibility: visible; }
+.top { position: absolute; left: var(--L); right: var(--R); top: var(--top); transform-origin: 0 0; }
+.bot { position: absolute; left: var(--L); right: var(--R); bottom: var(--bot); transform-origin: 0 100%; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { .top, .bot { right: 54vw; } }
+.x { opacity: 0; transform: translateY(16px); transition: opacity .55s cubic-bezier(.2,.7,.2,1), transform .55s cubic-bezier(.2,.7,.2,1); }
+.x.on { opacity: 1; transform: none; }
+.x.d1 { transition-delay: .07s; } .x.d2 { transition-delay: .14s; } .x.d3 { transition-delay: .21s; }
+.pin { position: absolute; left: 0; top: 0; will-change: transform; }
+.fd { transition: opacity .5s; }
+
+/* entry */
+.sc-entry .mark .wm { font-size: clamp(92px, 26vw, 220px); display: block; }
+.sc-entry .mark .wm + .wm { margin-top: 4px; }
+.sc-entry .mark .p { margin-top: var(--s3); font-weight: 600; }
+
+/* first_met */
+.sc-first_met .prompt { margin-top: var(--s3); font: 600 clamp(22px, 6vw, 40px)/1.4 var(--sans); max-width: 720px; }
+.sc-first_met .prompt .cur { display: inline-block; width: .42em; height: .9em; background: var(--lime); vertical-align: -.08em; margin-left: 4px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* reread */
+.sc-reread .swap { position: relative; min-height: 4.8em; }
+.sc-reread .swap .p { position: absolute; left: 0; right: 0; top: 0; }
+
+/* receipt: left edge on the grid */
+.sc-receipt .printer { position: absolute; left: var(--L); bottom: var(--bot); width: min(360px, calc(100vw - var(--L) - var(--R))); height: 0; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { .sc-receipt .printer { left: calc(50vw + (50vw - var(--R) - 360px) / 2); } }
+.sc-receipt .slot { position: absolute; left: -10px; right: -10px; bottom: 0; height: 18px; border-radius: 4px; background: linear-gradient(#24232c, #060608); box-shadow: 0 0 40px rgba(217,255,74,.12); }
+.sc-receipt .pw { position: absolute; left: 0; right: 0; bottom: 8px; height: 0; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 28px); mask: linear-gradient(transparent, #000 28px); }
+.sc-receipt .paper { position: absolute; left: 0; right: 0; top: 0; transform-origin: 0 100%; background: #F3EFE6; color: #16141a; padding: 15px 18px 20px; font: 500 12.5px/1.55 var(--mono);
+  -webkit-mask: linear-gradient(#000, #000) top/100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/14px 8px repeat-x;
+  mask: linear-gradient(#000, #000) top/100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/14px 8px repeat-x; }
+.sc-receipt .paper .c { text-align: center; letter-spacing: .2em; margin-bottom: 6px; font-weight: 700; }
+.sc-receipt .paper .r { display: flex; justify-content: space-between; gap: 10px; } .sc-receipt .paper .r.d { color: #8a8590; }
+.sc-receipt .paper .r span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-receipt .paper hr { border: 0; border-top: 1.5px dashed #b9b3aa; margin: 5px 0; }
+.sc-receipt .paper .t { font-size: 16px; font-weight: 800; }
+@media (max-width: 600px) { .sc-receipt .paper { padding: 13px 15px 18px; font-size: 12px; line-height: 1.48; } .sc-receipt .paper .t { font-size: 15px; } }
+.sc-receipt .paper .barcode { height: 20px; margin-top: 8px; background: repeating-linear-gradient(90deg, #16141a 0 2px, transparent 2px 4px, #16141a 4px 7px, transparent 7px 8px, #16141a 8px 9px, transparent 9px 12px); }
+.sc-receipt .stamp { position: absolute; right: 12px; bottom: 58px; z-index: 3; padding: 5px 12px 8px; background: var(--lime); color: #0b0b0b; border-radius: 3px; opacity: 0; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.sc-receipt .stamp .wm { font-size: clamp(34px, 9vw, 52px); }
+
+/* power */
+.sc-power .eq { display: flex; flex-direction: column; gap: clamp(5px, 1vh, 10px); max-width: 460px; }
+.sc-power .eq .row { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 16px; padding-bottom: clamp(4px, .8vh, 8px); border-bottom: 1px solid var(--faint); }
+.sc-power .eq .lb { font: 500 clamp(13px, min(3.4vw, 2vh), 16px)/1.3 var(--sans); }
+.sc-power .eq .lb small { display: block; color: var(--dim); margin-top: 2px; font-size: 11.5px; }
+.sc-power .eq .v { text-align: right; white-space: nowrap; }
+.sc-power .eq .v b { font-size: clamp(24px, min(7.5vw, 4.4vh), 40px); color: var(--hot); }
+.sc-power .eq .v i { font: 500 clamp(12px, min(3vw, 1.7vh), 15px) var(--sans); color: var(--dim); margin-left: 6px; }
+
+/* night */
+.sc-night .clock { font-variant-numeric: tabular-nums; }
+.sc-night .cap { display: block; font: 600 21px/1.4 var(--sans); margin-top: var(--s2); }
+.sc-night .bubble { width: min(320px, calc(100vw - var(--L) - var(--R))); padding: 12px 14px; border-radius: 14px 14px 14px 3px; background: rgba(6,6,12,.78); border: 1px solid var(--hot); font: 500 16px/1.6 var(--sans); opacity: 0; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.sc-night .bubble .mono { color: var(--hot); display: block; margin-bottom: 4px; }
+.sc-night .stack > div { position: absolute; left: 0; right: 0; top: 0; }
+
+/* trio */
+.sc-trio .list { display: grid; grid-template-columns: 1fr auto; row-gap: 10px; column-gap: 16px; align-items: baseline; max-width: 420px; }
+.sc-trio .list .lb { font: 500 16px/1.35 var(--sans); }
+.sc-trio .list .lb small { display: block; color: var(--dim); font-size: 14px; }
+.sc-trio .list .v { font-size: 34px; text-align: right; color: var(--lime); }
+.sc-trio .card .num { font-size: clamp(72px, 21vw, 168px); }
+
+/* meltdown */
+.sc-meltdown .meter { position: relative; margin-top: var(--s2); max-width: 360px; padding-top: 14px; }
+.sc-meltdown .segs { display: grid; grid-template-columns: 4fr 3fr 3fr; gap: 3px; }
+.sc-meltdown .segs i { height: 5px; border-radius: 3px; }
+.sc-meltdown .lbl { display: grid; grid-template-columns: 4fr 3fr 3fr; gap: 3px; margin-top: 6px; }
+.sc-meltdown .lbl span { color: var(--dim); }
+.sc-meltdown .needle { position: absolute; top: 0; left: 0; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid var(--fg); margin-left: -6px; }
+
+/* duel */
+.sc-duel .who { text-align: center; white-space: nowrap; }
+.sc-duel .who .mono { display: block; color: var(--dim); margin-bottom: 6px; }
+.sc-duel .who b { font-size: clamp(56px, 15vw, 120px); display: inline-block; }
+.sc-duel .who .tag { display: block; margin-top: 10px; color: #0b0b0b; background: var(--lime); padding: 2px 8px; border-radius: 3px; opacity: 0; }
+.sc-duel .who.win b { color: var(--lime); }
+
+/* wall */
+.sc-wall .tile { border-radius: 5px; overflow: hidden; pointer-events: auto; cursor: pointer; opacity: 0; box-shadow: 0 14px 40px rgba(0,0,0,.55); background: #111; }
+.sc-wall .tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .3s; }
+.sc-wall .tile span { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: var(--fg); }
+.sc-wall .tile.hid img { filter: blur(10px) brightness(.3); }
+.sc-wall .tile.hid span { display: flex; }
+
+/* plain: top_project / graveyard / dig */
+.plain .mk { white-space: nowrap; text-align: center; }
+.plain .mk::after { content: ""; display: block; width: 1px; height: 10px; margin: 3px auto 0; background: currentColor; opacity: .7; }
+.plain .rows { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; row-gap: 7px; column-gap: 10px; align-items: baseline; }
+.plain .rows .i { color: var(--dim); }
+.plain .rows .nm { font-size: 21px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding-right: 12px; }
+.plain .rows .st { text-align: right; color: var(--dim); }
+.plain .fan img { position: absolute; left: 0; top: 0; border-radius: 6px; box-shadow: 0 18px 50px rgba(0,0,0,.6); opacity: 0; object-fit: cover; }
+.plain .card .name { font-size: clamp(44px, 12vw, 104px); }
+.plain .card .quote { display: block; font: 600 18px/1.55 var(--sans); margin-top: var(--s2); max-width: 30em; }
+.plain .card .quote b { color: var(--cold); font-weight: 600; }
+
+/* nag: bubbles share one size, one gap, one rhythm */
+.sc-nag .chat { display: flex; flex-direction: column; gap: 10px; max-width: 340px; }
+.sc-nag .msg { align-self: flex-end; height: 44px; padding: 0 18px; border-radius: 22px 22px 4px 22px; color: #0b0b0b; display: flex; gap: 12px; align-items: center; opacity: 0; font: 600 19px/1 var(--sans); white-space: nowrap; }
+.sc-nag .msg time { font: 600 12px/1 var(--mono); letter-spacing: .06em; opacity: .6; }
+.sc-nag .msg.ai { align-self: flex-start; background: rgba(0,0,0,.55); color: var(--fg); border: 1px solid var(--faint); border-radius: 20px 20px 20px 4px; }
+
+/* replay: one evening, played back at its real times; bubbles wrap, newest at the bottom */
+.sc-replay .chat { display: flex; flex-direction: column; gap: 10px; max-width: 440px; }
+.sc-replay .msg { align-self: flex-end; max-width: 100%; padding: 10px 15px; border-radius: 18px 18px 4px 18px; color: #0b0b0b; opacity: 0; font: 600 17px/1.45 var(--sans); }
+.sc-replay .msg time { display: block; font: 600 12px/1 var(--mono); letter-spacing: .06em; opacity: .62; margin-bottom: 5px; }
+.sc-replay .msg time sup { font-size: 9px; margin-left: 3px; }
+/* capsule: then-you and now-you, one quote each */
+.sc-capsule .pair { display: grid; gap: var(--s3); max-width: 480px; }
+.sc-capsule .pair > div { opacity: 0; transform: translateY(10px); transition: opacity .45s, transform .45s; }
+.sc-capsule .pair > div.on { opacity: 1; transform: none; }
+.sc-capsule .pair .q { display: block; font: 600 20px/1.5 var(--sans); margin-top: 6px; }
+.sc-capsule .pair .then .q { color: var(--cold); }
+.sc-capsule .pair .now .q { color: var(--hot); }
+/* letter: the AI writes back */
+.sc-letter .body .p { margin-top: var(--s2); font-size: 19px; }
+.sc-letter .body .sign { display: block; margin-top: var(--s3); font: 500 13px/1.4 var(--mono); color: var(--dim); }
+@media (min-width: 900px) { .sc-letter .body .p { font-size: 22px; } }
+
+/* rank: interactive multi-board tabs + tier badge */
+.sc-rank .rank-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: var(--s2); pointer-events: auto; }
+.sc-rank .rank-tab { pointer-events: auto; cursor: pointer; border: 1px solid var(--faint); background: rgba(6,6,12,.55); color: var(--dim); border-radius: 999px; padding: 5px 12px; font: 600 12px/1.2 var(--mono); transition: background .25s, color .25s, border-color .25s; }
+.sc-rank .rank-tab.on { background: var(--lime); color: #0b0b0b; border-color: var(--lime); }
+.sc-rank .tier-pill { display: inline-block; padding: 3px 10px; border-radius: 4px; background: rgba(255,225,77,.16); border: 1px solid rgba(255,225,77,.45); color: var(--hot); font: 600 13px/1.3 var(--mono); margin-top: var(--s1); }
+
+/* agents: AI legion + favorite model & agent */
+.sc-agents .ag-list { display: flex; flex-direction: column; gap: clamp(6px, 1.1vh, 11px); max-width: 440px; }
+.sc-agents .ag-row { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; column-gap: 12px; align-items: baseline; }
+.sc-agents .ag-row .nm { font: 600 clamp(14px, min(3.6vw, 2.1vh), 17px)/1.25 var(--sans); }
+.sc-agents .ag-row .val { font: 600 clamp(11.5px, min(3vw, 1.7vh), 13px)/1.2 var(--mono); color: var(--hot); white-space: nowrap; }
+.sc-agents .ag-row .bar { grid-column: 1 / -1; height: 4px; border-radius: 99px; background: rgba(244,241,234,.12); overflow: hidden; }
+.sc-agents .ag-row .bar b { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--cold), var(--lime)); }
+.sc-agents .fav-box { position: absolute; left: 0; right: 0; bottom: 0; }
+.sc-agents .fav-name { font-size: clamp(28px, min(8.8vw, 6.2vh), 68px); line-height: 1.06; display: inline-block; max-width: 100%; }
+.sc-agents .fav-roast { display: block; margin-top: var(--s2); padding: clamp(7px, 1vh, 10px) 14px; border-left: 2px solid var(--lime); background: rgba(6,6,12,.68); font: 500 clamp(13.5px, min(3.4vw, 2vh), 16px)/1.5 var(--sans); color: var(--fg); max-width: 440px; }
+
+/* claude_ban: wanted stamp + timeline */
+.sc-claude_ban .ban-stamp { display: inline-block; margin-top: var(--s2); padding: 6px 14px; border: 2px solid var(--red); color: var(--red); border-radius: 4px; font: 800 italic 22px/1 var(--cond); letter-spacing: .06em; opacity: 0; transform-origin: 0 50%; }
+.sc-claude_ban .ban-stamp.safe { border-color: var(--lime); color: var(--lime); }
+.sc-claude_ban .ban-list { display: flex; flex-direction: column; gap: clamp(5px, .8vh, 8px); max-width: 440px; margin-bottom: var(--s2); }
+.sc-claude_ban .ban-item { display: flex; align-items: baseline; gap: 10px; padding: clamp(5px, .8vh, 8px) 12px; border-radius: 8px; background: rgba(6,6,12,.68); border: 1px solid rgba(255,107,74,.32); font: 500 clamp(12.5px, min(3vw, 1.8vh), 14px)/1.4 var(--sans); }
+.sc-claude_ban .ban-item time { font: 600 12px/1 var(--mono); color: var(--hot); flex: none; }
+.sc-claude_ban .ban-item em { font: 600 11px/1.2 var(--mono); font-style: normal; padding: 2px 6px; border-radius: 3px; background: rgba(255,107,74,.2); color: var(--red); flex: none; }
+.sc-claude_ban .ban-item em.ok { background: rgba(217,255,74,.2); color: var(--lime); }
+.sc-claude_ban .ban-item em.rf { background: rgba(255,225,77,.2); color: var(--hot); }
+.sc-claude_ban .ban-item span { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* badges (reveal + summary) */
+.badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: var(--s2); }
+.badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font: 600 12px/1.3 var(--sans); border: 1px solid var(--faint); background: rgba(244,241,234,.08); color: var(--fg); }
+.badge.lime { border-color: rgba(217,255,74,.5); color: var(--lime); background: rgba(217,255,74,.1); }
+.badge.hot { border-color: rgba(255,225,77,.5); color: var(--hot); background: rgba(255,225,77,.1); }
+.badge.red { border-color: rgba(255,107,74,.55); color: var(--red); background: rgba(255,107,74,.12); }
+.badge.cold { border-color: rgba(140,155,255,.5); color: var(--cold); background: rgba(140,155,255,.1); }
+.sc-reveal .ai-review { margin-top: var(--s2); padding: 10px 14px; border-left: 2px solid var(--lime); background: rgba(6,6,12,.6); font: 500 14px/1.45 var(--sans); color: var(--fg); max-width: 460px; }
+.sc-reveal .ai-review small { display: block; font: 500 12px/1.3 var(--mono); color: var(--dim); margin-bottom: 4px; }
+/* hidden concurrent persona stamp + thermal specimen */
+.sc-reveal .hp-box { position: relative; margin-top: var(--s2); display: flex; gap: 12px; align-items: center; padding: 10px 12px; max-width: 460px;
+  border: 1px solid rgba(255,92,68,.55); border-radius: 10px; background: linear-gradient(135deg, rgba(32,6,10,.82), rgba(6,6,14,.86)); box-shadow: 0 0 24px rgba(255,70,50,.16); }
+.sc-reveal .hp-art { position: relative; flex: 0 0 82px; width: 82px; height: 82px; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid rgba(255,107,74,.45); }
+.sc-reveal .hp-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sc-reveal .hp-art::after { content: "THERMAL"; position: absolute; left: 4px; bottom: 3px; font: 600 8px/1 var(--mono); letter-spacing: .08em; color: rgba(217,255,74,.72); pointer-events: none; }
+.sc-reveal .hp-meta { min-width: 0; flex: 1; }
+.sc-reveal .hp-stamp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1.5px solid #ff4d3d; border-radius: 4px; background: rgba(255,58,42,.18);
+  color: #ff6b57; font: 700 12px/1.2 var(--sans); letter-spacing: .04em; transform: rotate(-1.6deg); transform-origin: left center; box-shadow: 0 0 12px rgba(255,60,40,.24); }
+.sc-reveal .hp-stamp b { font-family: var(--cond); font-style: italic; font-size: 15px; letter-spacing: .04em; color: #ff8e7a; }
+.sc-reveal .hp-verdict { display: block; margin-top: 6px; font: 500 13px/1.45 var(--sans); color: var(--fg); }
+.sc-reveal .hp-reason { display: block; margin-top: 4px; font: 500 11px/1.35 var(--mono); color: rgba(255,176,158,.82); }
+@media (max-width: 600px) { .sc-reveal .hp-art { flex-basis: 68px; width: 68px; height: 68px; } .sc-reveal .hp-verdict { font-size: 12px; } }
+/* reveal */
+.sc-reveal .letter { font-family: var(--cond); font-weight: 800; font-style: italic; line-height: 1; color: transparent; -webkit-text-stroke: 1.5px rgba(244,241,234,.8); transition: color .35s; text-align: center; }
+.sc-reveal .letter.lock { color: #0b0b0b; -webkit-text-stroke: 0; }
+.sc-reveal .ev { display: grid; row-gap: 14px; max-width: 480px; }
+.sc-reveal .ev .row { opacity: 0; transform: translateY(8px); transition: opacity .45s, transform .45s; }
+.sc-reveal .ev .row.on { opacity: 1; transform: none; }
+.sc-reveal .ev .hd { display: flex; align-items: baseline; gap: 10px; }
+.sc-reveal .ev .hd .t { font: 600 17px/1.3 var(--sans); }
+.sc-reveal .ev .hd .mono { color: var(--dim); margin-left: auto; }
+/* the scale: both poles spelled out, a dot where you sit */
+.sc-reveal .ev .sc { display: grid; grid-template-columns: 100px 1fr 100px; align-items: center; column-gap: 12px; margin-top: 6px; }
+.sc-reveal .ev .sc .pl { font: 500 14px/1.25 var(--sans); color: var(--dim); white-space: nowrap; }
+.sc-reveal .ev .sc .pl small { font-size: 13px; }
+.sc-reveal .ev .sc .pl b { font: 800 italic 19px/1 var(--cond); margin-right: 5px; }
+@media (max-width: 600px) { .sc-reveal .ev .sc { grid-template-columns: 88px 1fr 88px; column-gap: 8px; } }
+.sc-reveal .ev .sc .pl.r { text-align: right; }
+.sc-reveal .ev .sc .pl.on { color: var(--fg); } .sc-reveal .ev .sc .pl.on b { color: var(--lime); }
+.sc-reveal .ev .sc i { position: relative; height: 2px; background: linear-gradient(90deg, var(--faint), rgba(244,241,234,.45) 50%, var(--faint)); }
+.sc-reveal .ev .sc i::after { content: ""; position: absolute; left: 50%; top: -4px; width: 1px; height: 10px; background: var(--faint); }
+.sc-reveal .ev .sc u { position: absolute; top: -5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 14px var(--lime); }
+.sc-reveal .ev small.e { display: block; font: 500 13px/1.4 var(--sans); color: var(--dim); margin-top: 5px; }
+@media (max-width: 600px) { .sc-reveal .ev { row-gap: 11px; } .sc-reveal .ev small.e { display: none; } }
+
+/* summary: the share card */
+.sc-summary .card { position: absolute; left: 0; top: 0; transition: opacity .6s; container-type: inline-size; border-radius: 18px; overflow: hidden; border: 1px solid rgba(244,241,234,.28);
+  background: linear-gradient(180deg, rgba(4,4,10,.05) 0%, rgba(4,4,10,.72) 30%, rgba(4,4,10,.9) 100%); display: flex; flex-direction: column; padding: 6cqw 6.5cqw 5.5cqw; }
+.sc-summary .card .ct { display: flex; justify-content: space-between; font-size: 3cqw; color: var(--dim); }
+.sc-summary .card .ct b { color: var(--fg); font-weight: 500; }
+.sc-summary .card .ch { margin-top: auto; padding-top: 1.5cqw; position: relative; }
+.sc-summary .card .ch .ch-title { font-size: 6cqw; line-height: 1.15; color: var(--fg); }
+.sc-summary .card .ch .ch-sub { display: block; font: 500 2.5cqw/1.3 var(--mono); color: var(--dim); letter-spacing: .12em; margin-top: .6cqw; }
+.sc-summary .card .cc-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 3cqw; margin-top: .5cqw; }
+.sc-summary .card .cc { font-size: 24cqw; margin-top: 0; line-height: .88; }
+.sc-summary .card .hp-side { position: relative; flex: 0 0 28cqw; width: 28cqw; display: flex; flex-direction: column; align-items: flex-end; gap: 1.2cqw; margin-top: -3.5cqw; }
+.sc-summary .card .hp-thumb { width: 22cqw; height: 22cqw; border-radius: 2.4cqw; overflow: hidden; background: #000; border: 1px solid rgba(255,96,72,.55); box-shadow: 0 0 4cqw rgba(255,70,50,.28); }
+.sc-summary .card .hp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sc-summary .card .hp-redstamp { position: relative; z-index: 3; margin-right: -1cqw; padding: .9cqw 2cqw; border: .42cqw solid #ff4738; border-radius: 1.1cqw;
+  background: rgba(30,4,8,.92); color: #ff6955; transform: rotate(5deg); box-shadow: 0 0 3.2cqw rgba(255,58,42,.35); white-space: nowrap; text-align: center; }
+.sc-summary .card .hp-redstamp small { display: block; font: 600 2cqw/1.1 var(--mono); letter-spacing: .08em; color: rgba(255,152,138,.9); }
+.sc-summary .card .hp-redstamp strong { display: block; font: 700 3cqw/1.2 var(--sans); color: #ff6d59; margin-top: .25cqw; }
+.sc-summary .card .hp-redstamp b { font-family: var(--cond); font-style: italic; font-size: 3.5cqw; color: #ff9a88; margin-right: .8cqw; }
+.sc-summary .card .cn { font-size: 8.8cqw; line-height: 1.15; margin-top: 1.2cqw; white-space: nowrap; }
+.sc-summary .card .cv { font: 500 3.3cqw/1.4 var(--sans); color: var(--dim); margin-top: 1.2cqw; }
+.sc-summary .card .chp { margin-top: 1.4cqw; padding: 1.4cqw 2cqw; border-left: .6cqw solid #ff5240; background: rgba(255,58,42,.1); font: 500 2.9cqw/1.35 var(--sans); color: #ffd4cc; }
+.sc-summary .card .chp b { color: #ff7c68; font-weight: 700; }
+.sc-summary .card .cb { display: flex; flex-wrap: wrap; gap: 1.4cqw; margin-top: 2cqw; }
+.sc-summary .card .cb .badge { font-size: 2.7cqw; padding: .8cqw 2cqw; }
+.sc-summary .card .cs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.6cqw 2.4cqw; margin-top: 2.8cqw; }
+.sc-summary .card .cs b { display: block; font-size: 8.2cqw; }
+.sc-summary .card .cs span { display: block; font: 500 3.1cqw/1.28 var(--sans); color: var(--dim); margin-top: .6cqw; }
+.sc-summary .card .ca { margin-top: 2.8cqw; display: grid; row-gap: 1.9cqw; }
+.sc-summary .card .ca > div { display: grid; grid-template-columns: 5cqw 15cqw 1fr 15cqw 5cqw; column-gap: 2cqw; align-items: center; }
+.sc-summary .card .ca em { font: 500 3cqw/1 var(--sans); font-style: normal; color: var(--dim); white-space: nowrap; }
+.sc-summary .card .ca em.on { color: var(--fg); } .sc-summary .card .ca em.r { text-align: right; }
+.sc-summary .card .ca b { font: 800 italic 4.4cqw/1 var(--cond); color: var(--faint); }
+.sc-summary .card .ca b.on { color: var(--lime); }
+.sc-summary .card .ca b:last-child { text-align: right; }
+.sc-summary .card .ca i { position: relative; height: 2px; background: var(--faint); }
+.sc-summary .card .ca u { position: absolute; top: -1.4cqw; width: 3cqw; height: 3cqw; margin-left: -1.5cqw; border-radius: 50%; background: var(--lime); }
+.sc-summary .card .cf { display: flex; justify-content: space-between; gap: 3cqw; font: 500 2.8cqw/1.35 var(--sans); color: var(--dim); margin-top: 3cqw; padding-top: 2.4cqw; border-top: 1px solid var(--faint); }
+.sc-summary .acts { position: absolute; left: 0; top: 0; transition: opacity .5s .15s; display: flex; gap: 10px; flex-wrap: wrap; pointer-events: auto; }
+.sc-summary .acts button { pointer-events: auto; cursor: pointer; border: 0; border-radius: 22px; height: 44px; padding: 0 18px; font: 600 15px var(--sans); color: #0b0b0b; background: var(--lime); }
+.sc-summary .acts button.ghost { background: rgba(0,0,0,.4); color: var(--fg); border: 1px solid var(--faint); }
+
+/* loading + export overlay */
+#overlay { position: absolute; inset: 0; z-index: 60; background: rgba(4,4,10,.9); display: none; flex-direction: column; justify-content: center; gap: 16px; padding: 0 var(--R) 0 var(--L); }
+#overlay.on { display: flex; }
+#overlay h3 { font: 600 28px/1.3 var(--sans); }
+#overlay p { font: 500 17px/1.6 var(--sans); color: var(--dim); max-width: 34em; }
+#overlay code { font: 500 13px var(--mono); color: var(--fg); }
+#overlay .prog { height: 3px; max-width: 420px; background: var(--faint); } #overlay .prog b { display: block; height: 100%; width: 0; background: var(--lime); }
+#overlay .links { display: flex; gap: 10px; flex-wrap: wrap; }
+#overlay a, #overlay button { font: 600 15px var(--sans); color: #0b0b0b; background: var(--lime); border: 0; border-radius: 22px; padding: 12px 18px; text-decoration: none; cursor: pointer; }
+#overlay button.ghost { background: none; color: var(--fg); border: 1px solid var(--faint); align-self: flex-start; }
+
+/* export mode: frames are rendered at exact times, so nothing may animate on its own */
+body.export *, body.export *::before, body.export *::after { transition: none !important; animation: none !important; }
+body.export .noexport, body.export #hint, body.export #music { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="cover"><div class="photo"></div></div>
+  <div id="world"><canvas id="gl"></canvas><div class="boot"></div></div>
+  <div id="scrim"></div>
+  <div id="scenes"></div>
+  <div id="hud">
+    <div class="bar"><span><span class="wm" id="brand">AI-BTI</span><button id="music" class="mono" title="音乐">♪</button></span>
+      <div class="loc mono"><span style="color:var(--dim)">深度 <span id="depth">00</span> / <span id="depthN">00</span> · <span id="comp">屏幕前</span></span><b id="path">~/</b></div></div>
+    <div id="gauge"></div>
+    <div id="beats"></div>
+    <div id="hint" class="mono"><span>载入中</span></div>
+  </div>
+  <div id="grain"></div>
+  <div id="overlay"></div>
+</div>
+<audio id="bgm" loop preload="none"></audio>
+<script>
+(() => {
+/* ================= utils ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (p, a, b) => clamp((p - a) / (b - a));
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpV = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+const ease = t => 1 - Math.pow(1 - t, 3);
+const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const mark = (s, cls = "lime") => esc(s).replace(/\{\{(.+?)\}\}/g, `<span class="${cls}">$1</span>`);
+const plain = s => String(s ?? "").replace(/\{\{(.+?)\}\}/g, "$1");
+const pad2 = n => String(n).padStart(2, "0");
+const EXPORT = /export=1/.test(location.search);
+if (EXPORT) document.body.classList.add("export");
+const DPR = EXPORT ? 2 : Math.min(2, devicePixelRatio || 1);
+let VW, VH, L, R, LAND;
+function metrics() { VW = innerWidth; VH = innerHeight; L = clamp(VW * .055, 20, 64); R = L + 28; LAND = VW >= 900 && VW >= VH; }
+metrics(); addEventListener("resize", () => { metrics(); if (SC.length) { fitText(); fitScenes(); } });
+let TIME = 0;   // seconds; drives ambient motion in the shader and the reactor's flicker (the video sets it per frame)
+
+/* ---------- show / hide with a fade. Live: CSS transitions. Export: the same fades computed from the timeline, so every frame is exact. ---------- */
+const VT = { T: 0, settle: false, m: new Map() };
+function on(el, v) {
+  if (!el) return; v = !!v; el.classList.toggle("on", v);
+  if (!EXPORT) return;
+  const r = VT.m.get(el);
+  if (!r) VT.m.set(el, { c: 1, v, t: -99 }); else if (r.v !== v) { r.v = v; r.t = VT.T; }
+}
+const vtK = (r, dur, delay = 0) => VT.settle ? 1 : ease(clamp((VT.T - r.t - delay) / dur));
+const vtOp = r => lerp(r.from, r.to, vtK(r, .5));
+function fade(el, o) {
+  if (!el) return;
+  if (!EXPORT) { el.style.opacity = o; return; }
+  const r = VT.m.get(el);
+  if (!r) VT.m.set(el, { c: 0, from: o, to: o, t: -99 }); else if (r.to !== o) { r.from = vtOp(r); r.to = o; r.t = VT.T; }
+}
+function vtApply() {
+  for (const [el, r] of VT.m) {
+    if (!el.isConnected) { VT.m.delete(el); continue; }
+    if (!r.c) { el.style.opacity = vtOp(r); continue; }
+    const row = el.classList.contains("row"), d = el.classList.contains("d1") ? .07 : el.classList.contains("d2") ? .14 : el.classList.contains("d3") ? .21 : 0;
+    const k = vtK(r, row ? .45 : .55, r.v ? d : 0), v = r.v ? k : 1 - k;
+    el.style.opacity = v; el.style.transform = `translateY(${(row ? 8 : 16) * (1 - v)}px)`;
+  }
+}
+// freshly built elements: start hidden, then fade in
+function revealNew(els) { if (EXPORT) els.forEach(c => { on(c, 0); on(c, 1); }); else requestAnimationFrame(() => els.forEach(c => on(c, 1))); }
+
+/* ================= palette ================= */
+const PAL = [[0,0,0,0],[.15,26,10,61],[.30,74,43,214],[.42,64,168,255],[.52,128,240,230],[.62,94,196,74],[.74,240,225,74],[.86,255,138,42],[1,255,245,225]];
+function heatRGB(t) { t = clamp(t); for (let i = 1; i < PAL.length; i++) if (t <= PAL[i][0]) { const A = PAL[i-1], B = PAL[i], k = (t - A[0]) / (B[0] - A[0]); return [lerp(A[1],B[1],k)|0, lerp(A[2],B[2],k)|0, lerp(A[3],B[3],k)|0]; } return [255,245,225]; }
+const heatColor = (t, a = 1) => { const c = heatRGB(t); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+
+/* ================= the realm: AI-generated spaces (white-hot grayscale = a temperature map), recoloured and heated by data in a shader ================= */
+const IA = 1440 / 2560;                         // every space is 9:16
+// anchors are measured on the images (uv, 0..1); re-measure them if an image is regenerated
+const DOOR = [.5, .535];
+const HALL_VP = [.5, .513], HALL_HOT = [[.1802, .6188], [.2817, .4446], [.696, .5589], [.8203, .6508]];
+const FALL_TOP = [.524, .235], FALL_POOL = [.524, .70];
+const ME = [.709, .517], WIN_GRID = [.0995 - .03375, .3333, .0675, .0334];   // the tower's window grid: origin u,v + pitch
+const MONO = [{ u0: .130, u1: .200, v0: .479, v1: .552 }, { u0: .300, u1: .344, v0: .500, v1: .552 }, { u0: .459, u1: .533, v0: .455, v1: .552 },
+  { u0: .648, u1: .689, v0: .510, v1: .549 }, { u0: .815, u1: .870, v0: .466, v1: .549 }].map(m => ({ ...m, c: [(m.u0 + m.u1) / 2, (m.v0 + m.v1) / 2] }));
+const TOWER_BY_SIZE = [2, 0, 4, 1, 3];          // tallest monolith first
+const COR_VP = [.509, .52];
+const PILLARS = [.196, .4, .596, .798].map(u => ({ u, v0: .38, v1: .6375, w: .089 }));
+const PIL_C = (PILLARS[0].u + PILLARS[3].u) / 2;
+const CORE = [.498, .531];
+const ARCH = [.26, .5, .743].map(u => ({ u, c: [u, .6], v0: .482, v1: .716 }));
+const CRACK = { u: .51, c: [.51, .47] };
+const CHAIR = [{ c: [.215, .575], top: .47 }, { c: [.785, .575], top: .47 }];
+const GAL = [.5, .54];
+const FOCAL = { door: DOOR, hall: HALL_VP, fall: FALL_POOL, tower: ME, plain: MONO[2].c, corridor: COR_VP, pillars: [PIL_C, .5],
+  reactor: CORE, arches: ARCH[1].c, crack: CRACK.c, chairs: [.5, .6], gallery: GAL };
+
+// layout boxes: portrait = full bleed, landscape = the right 60% (the text column lives on the left)
+const BOX = () => LAND ? { x: VW * .4, y: 0, w: VW * .6, h: VH } : { x: 0, y: 0, w: VW, h: VH };
+const gridCX = () => LAND ? VW * .4 + VW * .3 : (L + VW - R) / 2;
+const COLX = () => VW * .48;   // landscape: overlays start right of the text column (which ends at 46vw)
+const coverK = () => { const b = BOX(); return Math.max(b.w / IA, b.h); };
+// camera: image point f appears at screen point o; K = pixels per image height; rot only for the entry shot
+const proj = (u, v, cam) => { const r = cam.rot || 0, c = Math.cos(r), s = Math.sin(r), dx = (u - cam.f[0]) * IA * cam.K, dy = (v - cam.f[1]) * cam.K;
+  return [cam.o[0] + c * dx - s * dy, cam.o[1] + s * dx + c * dy]; };
+// keep the image covering its box (pans f if a placement would expose an edge)
+function fit(cam) { const b = BOX(), W = IA * cam.K, H = cam.K; let [fx, fy] = cam.f;
+  const lx = (cam.o[0] - b.x) / W, hx = 1 - (b.x + b.w - cam.o[0]) / W, ly = (cam.o[1] - b.y) / H, hy = 1 - (b.y + b.h - cam.o[1]) / H;
+  fx = lx <= hx ? clamp(fx, lx, hx) : (lx + hx) / 2; fy = ly <= hy ? clamp(fy, ly, hy) : (ly + hy) / 2; return { ...cam, f: [fx, fy] }; }
+// a shot: look at f, zoom relative to cover-fit, put it at height oy of the screen (x on the grid centre)
+const shot = (f, zoom = 1, oy = .5, free = false) => { const c = { f, K: coverK() * zoom, rot: 0, o: [gridCX(), VH * (LAND ? .5 : oy)] }; return free ? c : fit(c); };
+const lerpCam = (a, b, t) => ({ f: lerpV(a.f, b.f, t), K: Math.exp(lerp(Math.log(a.K), Math.log(b.K), t)), rot: lerp(a.rot || 0, b.rot || 0, t), o: lerpV(a.o, b.o, t) });
+
+// heat state for one space: gain (overall temperature), cool (multiplier outside "keep" areas), night (fraction of grid cells switched off),
+// grid (cell origin + pitch in uv), keep spots stay at full temperature, heat spots add temperature. Spot = [u, v, r, amp]; r = n.rr stretches it n× vertically.
+const H_ = o => Object.assign({ gain: 1, cool: 1, night: 0, gamma: 1.08, off: .3, grid: [0, 0, .02, .02 * IA], keep: [], spots: [] }, o);
+function lerpH(a, b, t) { const pad = (A, B) => { const n = Math.max(A.length, B.length); return Array.from({ length: n }, (_, i) => [A[i] || (B[i] ? [B[i][0], B[i][1], B[i][2], 0] : [0, 0, .1, 0]), B[i] || [A[i][0], A[i][1], A[i][2], 0]]); };
+  return { gain: lerp(a.gain, b.gain, t), cool: lerp(a.cool, b.cool, t), night: lerp(a.night, b.night, t), gamma: lerp(a.gamma, b.gamma, t), off: lerp(a.off, b.off, t), grid: t < .5 ? a.grid : b.grid,
+    keep: pad(a.keep, b.keep).map(([x, y]) => x.map((v, k) => lerp(v, y[k], t))), spots: pad(a.spots, b.spots).map(([x, y]) => x.map((v, k) => lerp(v, y[k], t))) }; }
+
+const GLR = (() => {
+  const gl = $("#gl").getContext("webgl", { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: EXPORT });
+  if (!gl) { (window.__errs = window.__errs || []).push("no webgl"); }
+  const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+  const field = X => `
+  float field${X}(vec2 uv){
+    float fall = 1.;
+    if (ext > .5) { float d = max(-uv.x, uv.x - 1.); if (d > 0.) { fall = exp(-d * 2.6); uv.x = uv.x < 0. ? -uv.x : 2. - uv.x; } }
+    float edge = (ext > .5 ? 1. : smoothstep(0., .02, uv.x) * smoothstep(1., .98, uv.x)) * smoothstep(0., .015, uv.y) * smoothstep(1., .985, uv.y);
+    if (edge <= 0.) return 0.;
+    vec2 w = vec2(n(uv*vec2(5.,9.) + time*.12), n(uv*vec2(5.,9.) + vec2(3.7,1.3) - time*.1)) - .5;
+    float T0 = texture2D(t${X}, clamp(uv + w*.0035, .001, .999)).r;
+    T0 = pow(clamp((T0 - .03) / .95, 0., 1.), q${X}.x);
+    vec2 a = vec2(uv.x*IA, uv.y);
+    float keep = 0.; for (int i = 0; i < 8; i++) keep = max(keep, g2(a, k${X}[i])); keep = clamp(keep, 0., 1.);
+    float r = h(floor((uv - g${X}.xy) / g${X}.zw) + 7.13);
+    float off = smoothstep(r - .035, r + .035, p${X}.z * 1.1 - .05) * (1. - keep);
+    float T = T0 * p${X}.x * mix(p${X}.y, 1., keep) * mix(1., q${X}.y, off);
+    for (int i = 0; i < 8; i++) T += g2(a, s${X}[i]);
+    return T * edge * fall;
+  }`;
+  const fs = `precision highp float;
+  uniform vec2 res; uniform float dpr, time, mixB, ext; uniform vec4 box, zone; uniform vec3 rev;
+  uniform sampler2D tA, tB; uniform vec4 cA, cB, pA, pB, gA, gB, qA, qB; uniform vec2 oA, oB; uniform vec4 kA[8], kB[8], sA[8], sB[8];
+  const float IA = ${IA.toFixed(6)};
+  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+  float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 3; i++){ v += a*n(p); p *= 2.03; a *= .5; } return v; }
+  vec3 pal(float t){
+    vec3 c0=vec3(0.), c1=vec3(.10,.04,.24), c2=vec3(.29,.17,.84), c3=vec3(.25,.66,1.), c4=vec3(.50,.94,.90), c5=vec3(.37,.77,.29), c6=vec3(.94,.88,.29), c7=vec3(1.,.54,.16), c8=vec3(1.,.96,.88);
+    if (t < .15) return mix(c0,c1,t/.15); if (t < .30) return mix(c1,c2,(t-.15)/.15); if (t < .42) return mix(c2,c3,(t-.30)/.12);
+    if (t < .52) return mix(c3,c4,(t-.42)/.10); if (t < .62) return mix(c4,c5,(t-.52)/.10); if (t < .74) return mix(c5,c6,(t-.62)/.12);
+    if (t < .86) return mix(c6,c7,(t-.74)/.12); return mix(c7,c8,clamp((t-.86)/.14,0.,1.)); }
+  float g2(vec2 a, vec4 s){ float st = max(1., floor(s.z)), r = fract(s.z); vec2 d = a - vec2(s.x*IA, s.y); d.y /= st; return s.w * exp(-dot(d,d) / max(r*r, 1e-6)); }
+  vec2 toUV(vec2 px, vec4 c, vec2 o){ vec2 d = px - o; float cr = cos(c.w), sr = sin(c.w); vec2 q = vec2(cr*d.x + sr*d.y, -sr*d.x + cr*d.y) / c.z; return c.xy + vec2(q.x / IA, q.y); }
+  ${field("A")}
+  ${field("B")}
+  void main(){
+    vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / dpr;
+    float T = fieldA(toUV(px, cA, oA));
+    float wB = mixB;
+    if (rev.z > 0.) wB *= smoothstep(rev.z, rev.z * .55, length(px - rev.xy));
+    if (wB > .002) T = mix(T, fieldB(toUV(px, cB, oB)), wB);
+    float zm = zone.w > .5 ? smoothstep(zone.z + 8., zone.z + 90., px.x) : smoothstep(zone.x + 4., zone.x + 64., px.y) * smoothstep(zone.y - 4., zone.y - 64., px.y);
+    T *= mix(zone.w > .5 ? .34 : .5, 1., zm);   // landscape: the space runs under the text column, so cool it harder there
+    T += .05 * (fbm(px / 230. + vec2(time*.02, -time*.015)) - .35);
+    float f = clamp(T, 0., 1.);
+    float b = floor(f*10.)/10.; f = mix(f, b + (f-b)*.35, .26);
+    vec3 col = pal(f);
+    vec2 sc = (px - .5*res/dpr) / (min(res.x, res.y)/dpr);
+    col *= 1. - .2 * dot(sc, sc);
+    col += (h(gl_FragCoord.xy + fract(time*7.)*91.) - .5) * .04;
+    gl_FragColor = vec4(col, 1.); }`;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(o)); (window.__errs = window.__errs || []).push(gl.getShaderInfoLog(o)); } return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {}; ["res", "dpr", "time", "mixB", "ext", "box", "zone", "rev", "tA", "tB", "cA", "cB", "pA", "pB", "gA", "gB", "qA", "qB", "oA", "oB", "kA", "kB", "sA", "sB"].forEach(k => U[k] = gl.getUniformLocation(pr, k));
+  gl.uniform1i(U.tA, 0); gl.uniform1i(U.tB, 1);
+  const newTex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array([0])); return t; };
+  const TEX = {};
+  const flat = (arr, n) => { const f = new Float32Array(n * 4); arr.slice(0, n).forEach((s, i) => f.set(s, i * 4)); return f; };
+  const set = (X, unit, ly) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, TEX[ly.img] || (TEX[ly.img] = newTex()));
+    const c = ly.cam, h = ly.heat; gl.uniform4f(U["c" + X], c.f[0], c.f[1], c.K, c.rot || 0); gl.uniform2f(U["o" + X], c.o[0], c.o[1]);
+    gl.uniform4f(U["p" + X], h.gain, h.cool, h.night, 0); gl.uniform4f(U["q" + X], h.gamma, h.off, 0, 0); gl.uniform4fv(U["g" + X], h.grid); gl.uniform4fv(U["k" + X], flat(h.keep, 8)); gl.uniform4fv(U["s" + X], flat(h.spots, 8)); };
+  function draw(A, B, mixB, rev, t) {
+    const c = gl.canvas, rs = EXPORT ? DPR : Math.min(DPR, LAND ? 1.25 : 1.5), w = Math.round(VW * rs), h = Math.round(VH * rs);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
+    const b = BOX(); gl.uniform2f(U.res, w, h); gl.uniform1f(U.dpr, rs); gl.uniform1f(U.time, t); gl.uniform4f(U.box, b.x, b.y, b.w, b.h);
+    gl.uniform4f(U.zone, ZN.top, ZN.bot, ZN.col, LAND ? 1 : 0); gl.uniform1f(U.mixB, B ? mixB : 0); gl.uniform1f(U.ext, LAND ? 1 : 0); gl.uniform3f(U.rev, rev[0], rev[1], rev[2]);
+    set("A", 0, A); set("B", 1, B || A); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  // load the spaces the report uses; resolves when every texture is on the GPU
+  draw.load = (names, done) => Promise.all(names.map(nm => new Promise(res => {
+    if (TEX[nm] && TEX[nm].ok) return res();
+    const im = new Image();
+    im.onload = () => { const t = TEX[nm] || (TEX[nm] = newTex()); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, im); t.ok = true; done && done(); res(); };
+    im.onerror = () => { (window.__errs = window.__errs || []).push("missing space " + nm); done && done(); res(); };
+    im.src = `assets/gen/realm/${nm}.jpg`;
+  })));
+  return draw;
+})();
+
+// text zones: the space under a block of copy is cooled, so text always sits on calm dark ground.
+// Measured from the live DOM each frame (portrait: top block end / bottom block start; landscape: the text column's right edge), eased so it never pops.
+const ZN = { top: 0, bot: 1e4, col: 0, ready: false };
+const TOGGLED = ["x", "row"];
+function shown(el, stop) { for (let e = el; e && e !== stop; e = e.parentElement) {
+  if (TOGGLED.some(c => e.classList.contains(c)) && !e.classList.contains("on")) return false;
+  const o = e.style.opacity; if (o !== "" && +o < .05) return false; } return true; }
+const hasText = el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+function measureZones(dt) {
+  let top = 0, bot = VH, col = 0, any = false;
+  for (const s of SC) { const sec = s.sec; if (!sec.classList.contains("vis") || +sec.style.opacity < .02) continue;
+    for (const blk of sec.querySelectorAll(":scope > .top, :scope > .bot")) for (const el of blk.querySelectorAll("*")) {
+      if (el.children.length && !hasText(el)) continue; if (!shown(el, sec)) continue;
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue; any = true;
+      if (r.top + r.height / 2 < VH * .5) top = Math.max(top, r.bottom); else bot = Math.min(bot, r.top); col = Math.max(col, r.right); } }
+  if (!any) return;
+  top = Math.max(top, 50); bot = Math.min(bot, VH - 44);
+  const f = ZN.ready ? 1 - Math.exp(-dt / 110) : 1; ZN.ready = true;
+  ZN.top += (top - ZN.top) * f; ZN.bot += (bot - ZN.bot) * f; ZN.col += (col - ZN.col) * f;
+}
+
+/* ---------- headline fit: a nowrap number / word shrinks until it (plus its unit) fits its column ---------- */
+const FIT = ".top .num, .bot .num, .top .hero, .bot .hero, .plain .card .name, .sc-summary .cn, .sc-summary .cs b";
+function fitText(root = document) {
+  for (const el of root.querySelectorAll(FIT)) {
+    el.style.fontSize = "";
+    const tgt = el.querySelector(".cnt") || el, cur = tgt.textContent;
+    if (tgt.dataset.full === undefined) tgt.dataset.full = cur;
+    tgt.textContent = tgt.dataset.full;   // measure the final text, not a count-up frame
+    const box = el.parentElement.closest(".top, .bot, .card, .cs > div, .fin") || el.parentElement, cs = getComputedStyle(box);
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.width > 0 && b.width > 0) {
+      const u = el.nextElementSibling && el.nextElementSibling.classList.contains("unit") ? el.nextElementSibling.getBoundingClientRect() : null;
+      const fixed = u && Math.abs(u.bottom - r.bottom) < r.height * .6 ? u.right - r.right : 0;
+      const avail = b.right - parseFloat(cs.paddingRight || 0) - r.left - fixed - 4;
+      if (r.width > avail) el.style.fontSize = Math.max(14, parseFloat(getComputedStyle(el).fontSize) * avail / r.width) + "px";
+    }
+    tgt.textContent = cur;
+  }
+}
+
+/* ---------- scene collision guard: scale .top / .bot uniformly when a small or square viewport cannot fit both ---------- */
+function blockHeight(el) {
+  let h = el.offsetHeight;
+  for (const c of el.children) {
+    h = Math.max(h, c.offsetHeight);
+    if (c.classList.contains("swap")) for (const sc of c.children) h = Math.max(h, c.offsetTop + sc.offsetHeight);
+  }
+  return h;
+}
+function fitScene(sec) {
+  if (!sec || sec.classList.contains("sc-summary") || sec.classList.contains("sc-entry") || sec.classList.contains("sc-wall")) return;
+  const tops = [...sec.querySelectorAll(":scope > .top")], bots = [...sec.querySelectorAll(":scope > .bot")];
+  for (const el of [...tops, ...bots]) el.style.scale = "";
+  const topPad = tops[0] ? (parseFloat(getComputedStyle(tops[0]).top) || 96) : 96;
+  const botPad = bots[0] ? (parseFloat(getComputedStyle(bots[0]).bottom) || 86) : 86;
+  const avail = Math.max(160, VH - topPad - botPad - 18);
+  const topH = tops.reduce((m, el) => Math.max(m, blockHeight(el)), 0);
+  if (sec.classList.contains("sc-receipt")) {
+    if (topH > avail * .45) { const sc = clamp((avail * .45) / topH, .65, 1); tops.forEach(el => { el.style.scale = sc.toFixed(3); }); }
+    return;
+  }
+  const botH = bots.reduce((m, el) => Math.max(m, blockHeight(el)), 0);
+  const need = topH + botH;
+  if (need > avail) {
+    const sc = clamp(avail / need, .56, 1);
+    for (const el of [...tops, ...bots]) el.style.scale = sc.toFixed(3);
+  }
+}
+function fitScenes(root = document) {
+  for (const sec of root.querySelectorAll(".scene")) fitScene(sec);
+}
+
+/* ================= data helpers (story.json) ================= */
+let S = null, base = "", state = { hidden: [] };
+const url = f => base + f;
+const vid = f => String(f).split("/").pop().replace(/\.\w+$/, "");
+const isHidden = f => state.hidden.includes(vid(f));
+const lines = (d, s) => (d.lines || []).filter(l => l.s === s);
+const ln = (d, s, i = 0) => lines(d, s)[i] || null;
+const lt = (d, s, i = 0, cls) => { const l = ln(d, s, i); return l ? mark(l.t, cls) : ""; };
+// "转眼，已经过去 {{20}} 天" → kicker, the number, the unit
+const splitBig = t => { const m = /^(.*?)\{\{(.+?)\}\}(.*)$/.exec(t || ""); return m ? { pre: m[1].trim(), num: m[2], post: m[3].trim() } : null; };
+const isNum = s => /^\D{0,2}[\d,]*\.?\d+$/.test(String(s));
+// count a number up while keeping its format: "6.9", "$255.51", "1,234", "≈9.8"
+function countStr(str, f) { const m = /^(\D*?)([\d,]*\.?\d+)(\D*)$/.exec(String(str)); if (!m || f >= 1) return String(str);
+  const clean = m[2].replace(/,/g, ""), dec = (clean.split(".")[1] || "").length, v = +clean * f;
+  return m[1] + (m[2].includes(",") ? v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec)) + m[3]; }
+const fmtNum = v => v >= 100 ? String(Math.round(v)) : String(+v.toFixed(1));
+const bigLine = l => l ? `<span class="wm num"><span class="cnt">${esc((l.pre || "") + l.t)}</span></span>${l.unit ? `<span class="zh unit">${esc(l.unit)}</span>` : ""}` : "";
+const AGENT_PATH = { "Claude Code": "~/.claude/projects", "Kimi Code": "~/.kimi-code/sessions", "Codex": "~/.codex/sessions", "Gemini CLI": "~/.gemini/tmp",
+  "DeepSeek Harness": "~/Library/…/dsh-desktop/sessions", "Antigravity": "~/.gemini/antigravity" };
+
+/* ================= scenes =================
+   Every scene is one page of story.json (plus the entry shot). A scene = { img, focal, beats, cam(p), heat(p), render(p, cam) }:
+   pure functions of the beat progress p, so a gesture always lands on a complete frame and the video can sample any instant. */
+const K = {};
+let SC = [], BEATS = [], PJ = [];
+
+// 00 · the person → the laptop screen lights up with a doorway in a void → the screen opens and you are standing in that void
+const coverPt = (u, v, iw = 1080, ih = 1920) => { const k = Math.max(VW / iw, VH / ih); return [u * iw * k - (iw * k - VW) / 2, v * ih * k - (ih * k - VH) / 2]; };
+const SCREEN_UV = [[.12, .4375], [.426, .389], [.463, .5], [.17, .5625]];   // TL TR BR BL of the screen in cover.jpg
+function screenQuad() { const q = SCREEN_UV.map(([u, v]) => coverPt(u, v)), c = [0, 1].map(k => q.reduce((s, p) => s + p[k] / 4, 0));
+  const qi = q.map(p => [lerp(c[0], p[0], .97), lerp(c[1], p[1], .97)]), ang = Math.atan2(qi[1][1] - qi[0][1], qi[1][0] - qi[0][0]), nv = [-Math.sin(ang), Math.cos(ang)];
+  return { q: qi, c, ang, w: Math.hypot(qi[1][0] - qi[0][0], qi[1][1] - qi[0][1]), h: (qi[3][0] - qi[0][0]) * nv[0] + (qi[3][1] - qi[0][1]) * nv[1] }; }
+const s0scale = p => Math.exp(Math.log(2.6) * ease(seg(p, 0, .7)));
+const s0open = p => easeIO(seg(p, .22, .7));
+const doorGlow = a => [[DOOR[0], DOOR[1], 2.022, .2 * a], [DOOR[0], DOOR[1] + .03, .05, .1 * a]];
+K.entry = () => { let q; const yr = (S.brand.match(/\d{4}/) || [""])[0], nm = S.brand.replace(yr, "").trim() || "AI-BTI";
+  return { kind: "entry", img: "door", focal: DOOR, comp: ["屏幕前", "入口"], path: ["~/", "/dev/you"], beats: [0, 1], dur: 1900,
+    html: `<div class="bot mark x a"><span class="wm">${esc(nm)}</span><span class="wm lime">${esc(yr)}</span><span class="p">${esc(S.subtitle)}</span><span class="n">${esc(S.privacy)}</span></div>
+      <div class="top b"><span class="k x">这一年，一起走过了 ${esc(S.span_days || "")} 天</span><div class="x d1"><span class="zh h1">有些深夜的死磕，</span></div><div class="x d2"><span class="zh h1">有些灵光一闪，</span></div>
+      <div class="x d2"><span class="zh h1 lime">这台电脑都替你留着。</span></div><span class="n x d3">往上滑，回头看看你和 AI 共同写下的这一年。</span></div>`,
+    init(f) { q = f; },
+    cam: p => { const Q = screenQuad(), F = shot([.5, .5], 1.06), K0 = Math.max(Q.w / IA, Q.h) * 1.04 * s0scale(p), w = easeIO(seg(p, .22, 1));
+      return { f: lerpV([.5, .52], F.f, w), K: Math.exp(lerp(Math.log(K0), Math.log(F.K), w)), rot: lerp(Q.ang, 0, w), o: lerpV(Q.c, F.o, w) }; },
+    heat: p => H_({ gain: lerp(2.6, .95, ease(seg(p, .03, .45))), gamma: lerp(1, 1.75, seg(p, .05, .45)), spots: doorGlow(seg(p, .2, .8)) }),
+    scrim: p => seg(p, .3, .8),
+    render(p) { const Q = screenQuad(), s = s0scale(p), u = s0open(p), ph = $("#cover .photo"), wd = $("#world");
+      ph.style.transformOrigin = `${Q.c[0]}px ${Q.c[1]}px`; ph.style.transform = `scale(${s})`; ph.style.opacity = 1 - seg(p, .5, .78);
+      if (p <= 0) wd.style.clipPath = "polygon(0 0, 0 0, 0 0, 0 0)";
+      else if (u >= 1) wd.style.clipPath = "none";
+      else { const far = [[-.08, -.08], [1.08, -.08], [1.08, 1.08], [-.08, 1.08]].map(([a, b]) => [a * VW, b * VH]);
+        wd.style.clipPath = `polygon(${Q.q.map((pt, i) => { const x = Q.c[0] + s * (pt[0] - Q.c[0]), y = Q.c[1] + s * (pt[1] - Q.c[1]);
+          return `${lerp(x, far[i][0], u).toFixed(1)}px ${lerp(y, far[i][1], u).toFixed(1)}px`; }).join(",")})`; }
+      const bt = $("#world .boot"); bt.style.opacity = p <= 0 ? 0 : 1 - seg(p, .02, .26); bt.style.setProperty("--bx", Q.c[0] + "px"); bt.style.setProperty("--by", Q.c[1] + "px");
+      on(q(".a"), p < .02); [...q(".b").children].forEach(c => on(c, p > .8)); } };
+};
+
+// first_met · the door — your first sentence types itself and the doorway heats up; the camera walks toward it
+K.first_met = d => { let q; const b = splitBig(ln(d, "b")?.t), text = Array.from(ln(d, "q")?.t || d.text || "");
+  return { kind: "first_met", img: "door", focal: DOOR, comp: "入口", path: AGENT_PATH[d.agent] || "~/sessions", beats: [.3, .75, 1],
+    html: `<div class="top"><span class="mono lime x m" style="display:block">${esc(plain(ln(d, "k")?.t))}</span><span class="k x d1 l" style="margin-top:var(--s1)">${lt(d, "h")}</span>
+      <div class="prompt"><span class="tt"></span><span class="cur"></span></div></div>
+      <div class="bot x d">${b ? `<span class="k">${esc(b.pre)}</span><span class="wm num lime">${esc(b.num)}</span><span class="zh unit" style="font-size:28px">${esc(b.post)}</span>` : `<span class="p">${lt(d, "b")}</span>`}</div>`,
+    init(f) { q = f; },
+    cam: p => shot(DOOR, lerp(1.1, 1.45, ease(seg(p, .2, 1))), .6),
+    heat: p => { const s = seg(p, .3, .75); return H_({ gain: lerp(.85, 1, s), cool: lerp(.7, 1, s), gamma: 1.75, keep: [[DOOR[0], DOOR[1], 2.03, 1]], spots: doorGlow(.6 + s * .9 + seg(p, .85, 1) * .5) }); },
+    render(p) { on(q(".m"), p > .05); on(q(".l"), p > .1); q(".tt").textContent = text.slice(0, Math.round(seg(p, .3, .72) * text.length)).join(""); on(q(".d"), p > .9); } };
+};
+
+// reread · the memory hall — it warms up as the tokens pile in, then the re-read cells go dark one by one; a few cells stay lit
+K.reread = d => { let q; const big = ln(d, "big") || { t: "", unit: "" }, w = /^([\d.,]+)\s*(.*)$/.exec(d.written || ""), dark = clamp(d.cache_share ?? .98, 0, .99);
+  const wNum = w ? w[1] : "", wUnit = w ? `${w[2] ? w[2] + " " : ""}token` : "";
+  return { kind: "reread", img: "hall", focal: HALL_VP, comp: "记忆大厅", path: "~/**/*.jsonl", beats: [.33, .72, 1],
+    html: `<div class="top"><span class="k">${lt(d, "k")}</span><span class="wm num n0">${esc((big.pre || "") + big.t)}</span><span class="zh unit u">${esc(big.unit || "")}</span>
+      <div class="swap"><span class="p x a">${lt(d, "b")}</span><span class="p x b">${d.after ? mark(d.after.replace(/：([^：]+)$/, "：{{$1}}"), "hot") : ""}</span></div></div>`,
+    init(f) { q = f; },
+    cam: p => shot(HALL_VP, lerp(1.0, 1.12, ease(seg(p, 0, .33))), .58),
+    heat: p => { const fill = ease(seg(p, 0, .33)), cl = seg(p, .38, .72), wr = seg(p, .8, 1);
+      return H_({ gain: lerp(.3, 1.02, fill), cool: lerp(1, .8, cl), night: cl * dark, off: .34, grid: [0, 0, .016, .016 * IA],
+        keep: HALL_HOT.map(c => [c[0], c[1], .014, 1]), spots: HALL_HOT.map(c => [c[0], c[1], .013, wr * .9]) }); },
+    render(p) { const fill = ease(seg(p, 0, .33)), written = p > .86 && wNum;
+      q(".n0").textContent = written ? wNum : countStr((big.pre || "") + big.t, fill); q(".u").textContent = written ? wUnit : big.unit || "";
+      q(".n0").style.color = written ? "var(--hot)" : ""; on(q(".a"), p > .4 && !written); on(q(".b"), written); } };
+};
+
+// receipt · the counting room — a stream of light pours in while the bill counts up; the receipt prints; the stamp makes it flare
+K.receipt = d => { let q; const big = ln(d, "big"), total = big ? (big.pre || "") + big.t : "", rg = S.range || [];
+  const money = v => "$" + (+v).toFixed(2);
+  const mb = d.mail_billing, allV = mb?.by_vendor || [], topV = allV.slice(0, 4), restV = allV.slice(4);
+  const restNet = restV.reduce((s, v) => s + (+v.net_usd || 0), 0);
+  const mailRows = topV.map(v => `<div class="r"><span>${esc(v.name)}</span><span>${money(v.net_usd)}</span></div>`).join("")
+    + (restV.length ? `<div class="r d"><span>其余 ${restV.length} 家 AI</span><span>${money(restNet)}</span></div>` : "");
+  const rows = (d.items || []).slice(0, 3).map(m => `<div class="r"><span>${esc(m.model.replace(/^claude-/, ""))}${m.tokens ? " · " + esc(m.tokens) : ""}</span><span>${money(m.usd)}</span></div>`).join("");
+  const stampTxt = d.multiple ? (mb ? `回本 ${d.multiple}×` : `薅了 ${d.multiple}×`) : "";
+  return { kind: "receipt", img: "fall", focal: FALL_POOL, comp: "账房", path: mb ? "/var/mail/billing" : "/usr/local/bill", beats: [.3, .75, 1],
+    html: `<div class="top"><span class="k">${lt(d, "k")}</span><span class="wm num n0">${esc(total)}</span>
+      <span class="p x a">${lt(d, "b")}</span><span class="n x c">${lt(d, "n")}</span>${d.award ? `<span class="n lime x w">${esc(d.award)}</span>` : ""}</div>
+      <div class="printer"><div class="pw"><div class="paper">
+        <div class="c">${mb ? "*** 邮箱 & AI 审计小票 ***" : "*** AI 小票 ***"}</div>
+        <div class="r d"><span>${esc(rg[0] || "")}${rg[1] ? " → " + esc(rg[1].slice(5)) : ""}</span><span>${S.span_days ? S.span_days + " 天" : ""}</span></div><hr>
+        ${mailRows ? `${mailRows}${mb.total_refunded_usd ? `<div class="r d"><span>退款冲抵</span><span>-${money(mb.total_refunded_usd)}</span></div>` : ""}<div class="r"><span>邮箱实付合计</span><span>${money(mb.net_spent_usd)}</span></div><hr>` : ""}
+        ${rows}${d.unpriced ? `<div class="r d"><span>其他 · ${esc(d.unpriced)}</span><span>未计价</span></div>` : ""}<hr>
+        ${!mb && d.plan ? `<div class="r"><span>订阅费 / 月</span><span>${money(d.plan)}</span></div><div class="r"><span>按 API 价 / 月</span><span>${money(d.month)}</span></div><hr>` : ""}
+        <div class="r t"><span>API 折算</span><span>${esc(total)}</span></div><div class="r d"><span>找零</span><span>不找了</span></div><div class="barcode"></div>
+      </div></div><div class="slot"></div>${stampTxt ? `<div class="stamp"><span class="wm">${esc(stampTxt)}</span></div>` : ""}</div>`,
+    init(f) { q = f; },
+    cam: () => LAND ? shot([FALL_TOP[0], .45], 1.04) : shot(FALL_TOP, 1.04, (q(".top").getBoundingClientRect().bottom + 26) / VH, true),
+    heat: p => { const b = ease(seg(p, 0, .3)), st = d.multiple ? seg(p, .78, .9) : 0, fl = st * (1 - seg(p, .9, 1));
+      return H_({ gain: lerp(.55, 1, b) + st * .25, cool: lerp(.6, 1, b), keep: [[FALL_TOP[0], .46, 4.06, 1], [FALL_POOL[0], FALL_POOL[1], .12, 1]],
+        spots: [[FALL_TOP[0], .46, 5.025, b * .35 + st * .3], [FALL_POOL[0], FALL_POOL[1], .07, b * .4 + st * .5], [.5, .5, .5, fl * .35]] }); },
+    render(p) { q(".n0").textContent = countStr(total, ease(seg(p, 0, .3))); on(q(".a"), p > .2); on(q(".c"), p > .5); on(q(".w"), p > .85);
+      const paper = q(".paper"), pw = q(".pw"), Hh = paper.offsetHeight;
+      const topLim = LAND ? VH * .14 : q(".top").getBoundingClientRect().bottom + 12;
+      const avail = Math.max(120, q(".printer").getBoundingClientRect().bottom - 8 - topLim);
+      const sc = Hh > avail ? avail / Hh : 1;
+      paper.style.transform = sc < 1 ? `scale(${sc.toFixed(3)})` : "";
+      const effH = Hh * sc, pr = effH * seg(p, .3, .75), vis = Math.min(pr, avail);
+      pw.style.height = vis + "px"; paper.style.top = (vis - pr) + "px";
+      const st = q(".stamp"); if (st) { const s = seg(p, .78, .9); st.style.opacity = s > 0 ? 1 : 0; st.style.transform = `rotate(-7deg) scale(${lerp(2.6, 1, s * s)})`; } } };
+};
+
+// power · the reactor — the core heats up with the estimate, then flickers across the uncertainty range while the equivalents count up
+K.power = d => { let q; const big = ln(d, "big"), units = (d.units || []).slice(0, 4);
+  return { kind: "power", img: "reactor", focal: CORE, comp: "反应堆", path: "/sys/power/estimate", beats: [.35, .7, 1],
+    html: `<div class="top"><span class="k">${lt(d, "k")}</span>${bigLine(big)}<span class="p x b">${lt(d, "b", 0, "hot")}</span><span class="n x c">${lt(d, "n")}</span></div>
+      <div class="bot"><span class="k x h">相当于（取中间值，下面是区间）</span><div class="eq">${units.map((u, i) => `<div class="row x r${i}">
+        <span class="lb">${esc(u.label)}<small class="mono">${fmtNum(u.low)}–${fmtNum(u.high)}</small></span><span class="v"><b class="wm c${i}">${fmtNum(u.mid)}</b><i>${esc(u.unit)}</i></span></div>`).join("")}</div></div>`,
+    init(f) { q = f; },
+    cam: p => shot(CORE, lerp(.95, 1.22, ease(p)), LAND ? .5 : .47),
+    heat: p => { const g = ease(seg(p, 0, .35)), rg = seg(p, .7, .9), fl = .5 + .5 * Math.sin(TIME * 2.6) * Math.sin(TIME * 1.1 + 1);
+      return H_({ gain: lerp(.4, .88, g), cool: lerp(.55, .9, g), gamma: 1.7, keep: [[CORE[0], CORE[1], .075, 1]],
+        spots: [[CORE[0], CORE[1], .05 + rg * .03 * fl, (.03 + g * .1) * (1 + rg * (fl - .3))], [CORE[0], CORE[1] + .09, 3.04, g * .1]] }); },
+    render(p) { const c = q(".cnt"); if (c && big && isNum((big.pre || "") + big.t)) c.textContent = countStr((big.pre || "") + big.t, ease(seg(p, 0, .3)));
+      on(q(".b"), p > .25); on(q(".h"), p > .4); units.forEach((u, i) => { const t = seg(p, .38 + i * .06, .52 + i * .06); on(q(".r" + i), t > 0); q(".c" + i).textContent = countStr(fmtNum(u.mid), ease(t)); });
+      on(q(".c"), p > .8); } };
+};
+
+// night · the tower — windows go dark one by one as the clock runs; yours is the last one lit
+K.night = d => { let q; const lp = d.latest || {}, [dp, tp] = String(lp.time || "").split(" ");
+  const [hh, mm] = (tp || "01:30").split(":").map(Number); let end = hh + (mm || 0) / 60; if (end < 12) end += 24; end = clamp(end, 23, 29.9);
+  let label = "";
+  if (dp) { const yr = +(S.range?.[0] || "2026").slice(0, 4), [m, dd] = dp.split("-").map(Number), dt = new Date(yr, m - 1, dd - (hh < 6 ? 1 : 0)); label = `${dt.getMonth() + 1} 月 ${dt.getDate()} 日 · 本地时间`; }
+  return { kind: "night", img: "tower", focal: ME, comp: "夜", path: "/var/log/night", beats: [.2, .45, .72, 1],
+    html: `<div class="top stack"><div class="t fd"><span class="k">${esc(label)}</span><span class="wm num clock">21:00</span><span class="cap"></span></div>
+      <div class="v fd" style="opacity:0"><span class="k">${lt(d, "k")}</span><span class="zh hero">${lt(d, "h", 0, "hot")}</span><span class="p">${lt(d, "b", 0, "hot")}</span><span class="n">${lt(d, "n")}</span></div></div>
+      ${lp.text ? `<div class="pin bubble"><span class="mono">${esc(tp)} · 今晚最后一句</span>${esc(lp.text)}</div>` : ""}`,
+    init(f) { q = f; },
+    cam: p => shot(lerpV([.505, .57], ME, easeIO(p)), Math.exp(lerp(Math.log(LAND ? 1 : .82), Math.log(1.7), easeIO(p))), .6, true),
+    heat: p => { const off = seg(p, .02, .62);
+      return H_({ gain: 1, cool: lerp(1, .85, off), night: off * .995, off: .3, grid: WIN_GRID, keep: [[ME[0], ME[1], .011, 1]], spots: [[ME[0], ME[1], .011, .2 + off * .45]] }); },
+    render(p, cam) { const hrs = lerp(21, end, p), h = Math.floor(hrs) % 24, m = Math.floor((hrs % 1) * 60);
+      q(".clock").textContent = `${pad2(h)}:${pad2(m)}`;
+      q(".cap").textContent = p < .3 ? "灯一盏一盏灭了。" : p < .6 ? "大部分人已经睡了。" : "整栋楼，只剩你这一扇还亮着。";
+      const v = p > .86; fade(q(".t"), v ? 0 : 1); fade(q(".v"), v ? 1 : 0);
+      const b = q(".bubble"); if (!b) return;
+      const sb = seg(p, .62, .72), [mx, my] = proj(ME[0], ME[1], cam), x0 = LAND ? COLX() : L;
+      const bx = clamp(mx - 14, x0, VW - R - b.offsetWidth), by = my - b.offsetHeight - 22;
+      b.style.opacity = v ? 0 : sb; b.style.transformOrigin = "0 100%"; b.style.transform = `translate(${bx}px, ${by}px) scale(${lerp(.9, 1, ease(sb))})`; } };
+};
+
+// trio · three doorways — one record behind each; the camera walks up to them one by one, then steps back with all three lit
+K.trio = d => { let q; const cards = (d.cards || []).slice(0, 3), n = cards.length; if (!n) return null;
+  const slot = n === 3 ? [0, 1, 2] : n === 2 ? [0, 2] : [1], B = n + 1;
+  const camB = b => b === 0 || b === B ? shot([.5, .6], 1, .52) : shot(ARCH[slot[b - 1]].c, 1.9, .46);
+  const heatB = b => { const lit = i => b === B ? 1 : b >= 1 && slot[b - 1] === i ? 1 : 0;
+    return H_({ gain: .95, cool: b === 0 ? .5 : .42, gamma: 1.2, keep: ARCH.map((a, i) => [a.u, .6, 2.06, b === 0 ? .25 : lit(i) ? 1 : .15]),
+      spots: ARCH.map((a, i) => [a.u, .6, 2.05, lit(i) * (b === B ? .18 : .32)]) }); };
+  return { kind: "trio", img: "arches", focal: ARCH[1].c, comp: "三扇门", path: "~/records", beats: Array.from({ length: B + 1 }, (_, i) => i / B),
+    html: `<div class="top"><span class="k">${lt(d, "k")}<span class="idx"></span></span><div class="x h"><span class="zh h1">${lt(d, "h")}</span></div></div>
+      <div class="bot card"></div>
+      <div class="bot x fin"><div class="list">${cards.map(c => `<span class="lb">${esc(c.label)}<small>${esc(c.sub)}</small></span><span class="wm v">${esc(c.v)}<span class="zh unit" style="font-size:14px">${esc(c.u)}</span></span>`).join("")}</div></div>`,
+    init(f) { q = f; },
+    cam: p => { const b = Math.min(B - 1, Math.floor(p * B)), t = easeIO(p * B - b); return lerpCam(camB(b), camB(b + 1), t); },
+    heat: p => { const b = Math.min(B - 1, Math.floor(p * B)); return lerpH(heatB(b), heatB(b + 1), p * B - b); },
+    render(p) { const b = Math.round(p * B), ci = b >= 1 && b < B ? b - 1 : -1;
+      on(q(".h"), b === 0 || b === B); on(q(".fin"), b === B); q(".idx").textContent = ci >= 0 ? ` · ${pad2(ci + 1)} / ${pad2(n)}` : "";
+      const card = q(".card"), key = String(ci);
+      if (card.dataset.k !== key) { card.dataset.k = key; const c = cards[ci];
+        card.innerHTML = c ? `<span class="k x">${esc(c.label)}</span><div class="x d1"><span class="wm num lime">${esc(c.v)}</span>${c.u ? `<span class="zh unit" style="font-size:28px">${esc(c.u)}</span>` : ""}</div><span class="p x d2">${esc(c.sub)}</span>` : "";
+        revealNew([...card.children]); fitText(card); fitScene(q(".top").parentElement); } } };
+};
+
+// meltdown · the cracked wall — the crack glows as hot as you got that day
+K.meltdown = d => { let q; const lv = clamp((d.level ?? 30) / 100), zone = lv < .4 ? ["佛系", "cold"] : lv < .7 ? ["上头", "hot"] : ["破防", "red"];
+  return { kind: "meltdown", img: "crack", focal: CRACK.c, comp: "裂缝", path: "/var/log/mood", beats: [.35, .7, 1],
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x d1 a"><span class="zh h1">${lt(d, "h")}</span></div></div>
+      <div class="bot"><div class="x r"><span class="k">血压读数</span><span class="zh hero ${zone[1]}">${zone[0]}</span></div>
+        <div class="meter x r d1"><b class="needle"></b><div class="segs"><i style="background:${heatColor(.4)}"></i><i style="background:${heatColor(.72)}"></i><i style="background:${heatColor(.88)}"></i></div>
+          <div class="lbl mono"><span>佛系</span><span>上头</span><span>破防</span></div></div>
+        <span class="p x b">${lt(d, "b")}</span><span class="n x e">${lt(d, "n") || (ln(d, "q") ? "“" + esc(ln(d, "q").t) + "”" : "")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot(CRACK.c, lerp(1, 1.3, ease(seg(p, 0, .7))), .5),
+    heat: p => { const s = ease(seg(p, .08, .35)), h = s * Math.pow(lv, 1.4);
+      return H_({ gain: .95, cool: .38, gamma: 1.25, keep: [[CRACK.u, .47, 9.035, .1 + h * .9]], spots: [[CRACK.u, .47, 9.02, s * .03 + h * .55], [CRACK.u, .47, 6.07, h * .22]] }); },
+    render(p) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .05)); q(".bot").querySelectorAll(".r").forEach(e => on(e, p > .4));
+      on(q(".b"), p > .45); on(q(".e"), p > .85); q(".needle").style.left = (lv * 100 * ease(seg(p, .38, .7))) + "%"; } };
+};
+
+// duel · two chairs facing each other — each one as warm as how often it said "你说得对"; the winner keeps glowing
+K.duel = d => { let q; const v = [d.you | 0, d.ai | 0], mx = Math.max(v[0], v[1], 1), win = v[0] > v[1] ? 0 : v[1] > v[0] ? 1 : -1;
+  return { kind: "duel", img: "chairs", focal: [.5, .6], comp: "对坐", path: "~/.history/you-vs-ai", beats: [.35, .7, 1],
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x d1 a"><span class="zh h1">${lt(d, "h")}</span></div></div>
+      ${["你", "AI"].map((w, i) => `<div class="pin who w${i}${i === win ? " win" : ""}"><span class="mono">${w}</span><b class="wm">0</b><span class="tag mono">${i === win ? "赢了" : ""}</span></div>`).join("")}
+      <div class="bot"><span class="p x b">${lt(d, "b")}</span><span class="n x e">${lt(d, "n")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot([.5, .57], lerp(.95, 1.06, ease(p)), .55),
+    heat: p => { const s = ease(seg(p, .05, .35)), w = seg(p, .4, .7), amp = i => .12 + .88 * v[i] / mx;
+      return H_({ gain: .95, cool: .45, gamma: 1.15,
+        keep: CHAIR.map((c, i) => [c.c[0], c.c[1], 2.07, s * amp(i) * (win < 0 || i === win ? 1 : 1 - w * .6)]),
+        spots: CHAIR.map((c, i) => [c.c[0], c.c[1], 2.06, s * amp(i) * .3 + (i === win ? w * .3 : 0)]) }); },
+    render(p, cam) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .05)); on(q(".b"), p > .45); on(q(".e"), p > .85);
+      const s = ease(seg(p, .05, .35));
+      CHAIR.forEach((c, i) => { const el = q(".w" + i), [x, y] = proj(c.c[0], c.top, cam), x0 = LAND ? COLX() : L;
+        el.querySelector("b").textContent = countStr(String(v[i]), s); fade(el, p > .08 ? 1 : 0);
+        el.style.transform = `translate(${clamp(x - el.offsetWidth / 2, x0, VW - R - el.offsetWidth)}px, ${y - el.offsetHeight - 12}px)`;
+        const tg = el.querySelector(".tag"); if (tg) fade(tg, i === win && p > .5 ? 1 : 0); }); } };
+};
+
+// wall · the gallery — the pictures you made with AI hang here; tap one to hide it (it stays hidden in every export)
+K.wall = d => { let q; const vs = d.visuals || []; if (!vs.length) return null;
+  return { kind: "wall", img: "gallery", focal: GAL, comp: "画廊", path: "~/projects/**/final.*", beats: [.5, 1],
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x d1 a"><span class="zh h1">${lt(d, "h")}</span></div></div>
+      <div class="bot"><span class="n x e">${lt(d, "n")}</span></div>
+      <div class="tiles">${vs.map(v => `<div class="pin tile" data-vid="${esc(v.id)}"><img src="${esc(url(v.file))}" alt="" draggable="false"><span class="mono">已藏起</span></div>`).join("")}</div>`,
+    init(f) { q = f; },
+    cam: p => shot(GAL, lerp(1, 1.08, ease(p)), .5),
+    heat: () => H_({ gain: .85, cool: .55, gamma: 1.3 }),
+    render(p) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .05)); on(q(".e"), p > .75);
+      const tiles = [...q(".tiles").children], n = tiles.length, g = 8;
+      const x0 = LAND ? COLX() : L, x1 = VW - R, y0 = LAND ? VH * .14 : q(".top").getBoundingClientRect().bottom + 22, y1 = LAND ? VH * .86 : q(".bot").getBoundingClientRect().top - 22;
+      const W = x1 - x0, Hh = Math.max(60, y1 - y0); let best = { a: 0 };
+      for (let c = 2; c <= 9; c++) { const r = Math.ceil(n / c), w = (W - (c - 1) * g) / c, h = Math.min((Hh - (r - 1) * g) / r, w * 1.25);
+        if (h >= w * .72 && w * h > best.a) best = { a: w * h, w, h, c, r }; }
+      if (!best.c) { const c = 9, r = Math.ceil(n / c), w = (W - (c - 1) * g) / c; best = { w, h: Math.min(w, (Hh - (r - 1) * g) / r), c, r }; }
+      const { w, h, c, r } = best, oy = y0 + (Hh - (r * h + (r - 1) * g)) / 2;
+      tiles.forEach((t, i) => { const col = i % c, row = Math.floor(i / c), k = seg(p, .05 + i * .35 / n, .25 + i * .35 / n);
+        t.style.width = w + "px"; t.style.height = h + "px"; t.style.opacity = ease(k);
+        t.style.transform = `translate(${x0 + col * (w + g)}px, ${oy + row * (h + g) + (1 - ease(k)) * 14}px)`;
+        t.classList.toggle("hid", state.hidden.includes(t.dataset.vid)); }); } };
+};
+
+/* the plain: every project is a monolith; brightness = how much you used it. Shared by top_project, graveyard and dig. */
+function projects(pages) {
+  const P = new Map(), get = nm => { if (!P.has(nm)) P.set(nm, { name: nm, vis: [] }); return P.get(nm); };
+  for (const pg of pages) {
+    if (pg.kind === "dig") (pg.holes || []).forEach(h => Object.assign(get(h.name), { status: h.status, stamp: h.stamp, filled: h.filled, prompts: h.prompts, tokens: h.tokens, commits: h.commits, idle: h.idle_days }));
+    if (pg.kind === "top_project") (pg.cards || []).forEach((c, i) => { const o = get(c.name); o.prompts ??= c.prompts; o.commits ??= c.commits; o.sessions = c.sessions; if (i === 0) o.top = true; o.vis = c.visuals || []; });
+    if (pg.kind === "graveyard") (pg.graves || []).forEach(g => { const o = get(g.name); o.grave = true; o.prompts ??= g.prompts; o.idle = g.idle_days ?? o.idle; o.last = g.last_words; });
+  }
+  const all = [...P.values()].filter(o => !o.name.startsWith("（")), size = o => o.tokens || (o.prompts || 0) * 1e5;
+  const pick = [...all.filter(o => o.top), ...all.filter(o => o.grave && !o.top), ...all.filter(o => !o.top && !o.grave).sort((a, b) => size(b) - size(a))].slice(0, 5);
+  pick.sort((a, b) => size(b) - size(a));
+  const lo = Math.log(Math.min(...pick.map(size)) + 1), hi = Math.log(Math.max(...pick.map(size)) + 1);
+  pick.forEach((o, i) => { o.m = TOWER_BY_SIZE[i]; o.h = hi > lo ? .14 + 1.36 * (Math.log(size(o) + 1) - lo) / (hi - lo) : 1; o.cold = !o.filled && (!!o.grave || /只聊没写|烂尾/.test(o.status || "")); o.no = pad2(i + 1); });
+  return pick;
+}
+const plainOverview = () => shot([.5, .505], .9, .47, true);
+const plainFocus = o => o ? shot(MONO[o.m].c, 3.1, .4) : plainOverview();
+function plainHeat(mode, f) {
+  const base = PJ.map(o => [MONO[o.m].c[0], MONO[o.m].c[1], 3.03, o.h * .35]), keep = PJ.map(o => [MONO[o.m].c[0], MONO[o.m].c[1], 2.035, o.cold ? 0 : 1]);
+  if (mode === "over") return H_({ cool: .6, gamma: .95, keep, spots: base });
+  if (mode === "dig") return H_({ cool: .55, gamma: .95, keep: keep.map((k, i) => [k[0], k[1], k[2], PJ[i].filled ? 1 : 0]), spots: base.map((s, i) => [s[0], s[1], s[2], PJ[i].filled ? .6 : 0]) });
+  if (mode === "graves") return H_({ cool: .45, gamma: .95, keep: keep.map(k => [k[0], k[1], k[2], 0]), spots: base.map((s, i) => [s[0], s[1], s[2], PJ[i].grave ? .1 : s[3] * .25]) });
+  const fc = mode === "grave" || (f && f.cold);   // in the graveyard every focused monolith reads cold
+  return H_({ cool: fc ? .45 : .55, gamma: .95, keep: keep.map((k, i) => [k[0], k[1], k[2], PJ[i] === f ? (fc ? 0 : 1) : k[3] * .5]),
+    spots: base.map((s, i) => [s[0], s[1], s[2], PJ[i] === f ? (fc ? .08 : s[3] * 1.3) : s[3] * .4]) });
+}
+const plainMarkers = () => `<div class="mks">${PJ.map(o => `<div class="pin mk mono ${o.cold ? "cold" : "lime"}">${o.no}</div>`).join("")}</div>`;
+const plainRows = st => `<div class="rows">${PJ.map(o => `<span class="i mono">${o.no}</span><span class="wm nm ${o.cold ? "cold" : "lime"}">${esc(o.name)}</span><span class="st mono">${esc(st(o))}</span>`).join("")}</div>`;
+function placeMarkers(q, cam, show) { [...q(".mks").children].forEach((el, i) => { const m = MONO[PJ[i].m], [x, y] = proj(m.c[0], m.v0, cam);
+  el.style.transform = `translate(${x - el.offsetWidth / 2}px, ${y - el.offsetHeight - 6}px)`; fade(el, typeof show === "function" ? (show(PJ[i]) ? 1 : 0) : show ? 1 : 0); }); }
+function placeFan(q, o, cam, show) {
+  const imgs = [...q(".fan").children]; if (!o || !imgs.length) return;
+  const m = MONO[o.m], [cx, cy] = proj(m.c[0], m.c[1], cam), x0 = LAND ? COLX() : L, iw = Math.min((VW - L - R) * .34, 190), ih = iw * 1.5, k = imgs.length;
+  imgs.forEach((im, i) => { const j = i - (k - 1) / 2, x = clamp(cx + j * iw * .82 - iw / 2, x0, VW - R - iw), y = cy - ih / 2 + Math.abs(j) * 14;
+    im.style.width = iw + "px"; im.style.height = ih + "px"; fade(im, show ? 1 : 0); im.style.transform = `translate(${x}px, ${y}px) rotate(${j * 6}deg)`; });
+}
+
+// top_project · the plain from above, then the camera walks up to your tallest monolith
+K.top_project = d => { let q; if (!PJ.length) return null; const o = PJ.find(x => x.top) || PJ[0], h = ln(d, "h"), hOnly = h && /^\{\{[^{}]+\}\}$/.test(h.t.trim());
+  const vis = (o.vis || []).filter(f => !isHidden(f));
+  return { kind: "top_project", img: "plain", focal: MONO[o.m].c, comp: "荒原", path: "~/projects", beats: [0, 1], cls: "plain",
+    html: `<div class="top x o"><span class="k">~/projects 这片荒原上，今年你立了</span><span class="zh h1">${PJ.length} 座塔</span></div>
+      <div class="bot x lst"><span class="k">越亮，聊得越多、commit 越多</span>${plainRows(x => x.status || "")}</div>
+      ${plainMarkers()}<div class="fan">${vis.map(f => `<img class="pin" src="${esc(url(f))}" alt="" draggable="false">`).join("")}</div>
+      <div class="bot card"><span class="k x">${lt(d, "k")}</span><div class="x d1">${hOnly ? `<span class="wm name lime" style="font-size:min(${Math.min(12, 118 / Math.max(6, plain(h.t).length)).toFixed(1)}vw, 104px)">${esc(plain(h.t))}</span>` : `<span class="zh h1">${lt(d, "h")}</span>`}</div>
+        <span class="p x d2">${lt(d, "b")}</span><span class="n x d3">${lt(d, "n")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => lerpCam(plainOverview(), plainFocus(o), easeIO(p)),
+    heat: p => lerpH(plainHeat("over"), plainHeat("focus", o), p),
+    render(p, cam) { const over = p < .5; on(q(".o"), over); on(q(".lst"), over); [...q(".card").children].forEach(c => on(c, !over && p > .7));
+      placeMarkers(q, cam, over); placeFan(q, o, cam, p > .7); } };
+};
+
+// graveyard · the cold monoliths — one by one, with the last thing you said to each
+K.graveyard = d => { let q; const G = (d.graves || []).map(g => ({ ...g, o: PJ.find(x => x.name === g.name) })); const n = G.length;
+  const camB = b => b === 0 ? plainOverview() : plainFocus(G[b - 1].o), heatB = b => b === 0 ? plainHeat("graves") : plainHeat("grave", G[b - 1].o);
+  return { kind: "graveyard", img: "plain", focal: MONO[2].c, comp: "冷宫", path: "~/projects/.trash", beats: Array.from({ length: n + 1 }, (_, i) => n ? i / n : 1), cls: "plain",
+    html: `<div class="top x o"><span class="k">${lt(d, "k")}</span><span class="zh h1">${lt(d, "h", 0, "cold")}</span></div>
+      <div class="bot x o2"><span class="p">${lt(d, "b")}</span><span class="n">${lt(d, "n")}</span></div>
+      ${plainMarkers()}<div class="bot card"></div>`,
+    init(f) { q = f; },
+    cam: p => { if (!n) return plainOverview(); const b = Math.min(n - 1, Math.floor(p * n)), t = easeIO(p * n - b); return lerpCam(camB(b), camB(b + 1), t); },
+    heat: p => { if (!n) return plainHeat("graves"); const b = Math.min(n - 1, Math.floor(p * n)); return lerpH(heatB(b), heatB(b + 1), p * n - b); },
+    render(p, cam) { const b = Math.round(p * n), g = b >= 1 ? G[b - 1] : null;
+      on(q(".o"), !g); on(q(".o2"), !g); placeMarkers(q, cam, x => !g && x.grave);
+      const card = q(".card"), key = g ? g.name : "";
+      if (card.dataset.k !== key) { card.dataset.k = key;
+        card.innerHTML = g ? `<div class="x"><span class="wm name cold" style="font-size:min(${Math.min(12, 118 / Math.max(6, g.name.length)).toFixed(1)}vw, 104px)">${esc(g.name)}</span></div>
+          <span class="mono x d1" style="display:block;margin-top:var(--s2)">${g.prompts ?? "?"} 句${g.o && g.o.commits ? ` · ${g.o.commits} commit` : " · 0 commit"} · ${g.idle_days ?? "?"} 天没动</span>
+          ${g.last_words ? `<span class="quote x d2"><b>遗言 · </b>${esc(g.last_words)}</span>` : ""}` : "";
+        revealNew([...card.children]); fitText(card); fitScene(q(".top").parentElement); } } };
+};
+
+// dig · step back: the monoliths you finished still glow, the holes have gone cold
+K.dig = d => { let q; if (!PJ.length) return null; const big = ln(d, "big");
+  return { kind: "dig", img: "plain", focal: MONO[2].c, comp: "荒原", path: "~/projects", beats: [1], cls: "plain",
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x d1 a">${big ? `<span class="wm num lime">${esc((big.pre || "") + big.t)}</span>${big.unit ? `<span class="zh unit">${esc(big.unit)}</span>` : ""}` : ""}</div>
+      <span class="p x d2 a">${lt(d, "b")}</span></div>
+      <div class="bot x lst"><span class="k">还亮着的填上了，暗掉的还是坑</span>${plainRows(o => o.filled ? "填上了" + (o.stamp ? " · " + o.stamp : "") : "还是坑")}</div>${plainMarkers()}`,
+    init(f) { q = f; },
+    cam: () => plainOverview(),
+    heat: () => plainHeat("dig"),
+    render(p, cam) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .5)); on(q(".lst"), p > .5); placeMarkers(q, cam, p > .5); } };
+};
+
+// nag · the corridor inside the project — every repeat sends a pulse down the hall and takes you one door deeper; heat piles up at the far end
+K.nag = d => { let q; const T = d.times || [], m = Math.max(1, Math.min(d.count || 1, 5)), ph = d.phrase || "继续", step = 1 / (m + 1);
+  const at = i => T.length ? T[Math.round(i * (T.length - 1) / Math.max(1, m - 1))] : "";
+  const h = ln(d, "h"), hHTML = h ? mark(h.t).replace(new RegExp(`<span class="lime">${d.count}</span>`), `<span class="lime cnt">0</span>`) : "";
+  const tStep = i => [(i + .5) * step, (i + 1) * step];   // bubble i arrives in the second half of its step and is complete on beat i
+  return { kind: "nag", img: "corridor", focal: COR_VP, comp: "回廊", path: `~/projects/${d.project || "…"}/.history`, beats: Array.from({ length: m + 1 }, (_, i) => (i + 1) / (m + 1)),
+    html: `<div class="top"><span class="k">${lt(d, "k")}</span><span class="zh h1">${hHTML}</span><span class="n x e">${lt(d, "n") || "这条走廊，没有尽头。"}</span></div>
+      <div class="bot chat">${Array.from({ length: m }, (_, i) => `<div class="msg">${at(i) ? `<time>${esc(at(i))}</time>` : ""}${esc(ph)}</div>`).join("")}<div class="msg ai">好的，我${esc(ph)}。</div></div>`,
+    init(f) { q = f; },
+    cam: p => { let k = 0; for (let i = 0; i < m; i++) k += easeIO(seg(p, ...tStep(i))); return shot(COR_VP, Math.pow(1.16, k * 4 / m), .44); },
+    heat: p => { const sp = [], calm = seg(p, 1 - step * .6, 1); let nn = 0;
+      for (let i = 0; i < m; i++) { const t = seg(p, ...tStep(i)); if (t >= 1) nn++; if (t > 0 && t < 1) { const qq = lerpV([COR_VP[0], .97], COR_VP, ease(t)); sp.push([qq[0], qq[1], lerp(.06, .015, t), .9 * Math.sin(Math.PI * t)]); } }
+      const f = nn * 4 / m;
+      sp.push([COR_VP[0], COR_VP[1], .01 + f * .0022, (.08 + f * .07) * (1 - calm * .5)]);
+      return H_({ gain: .9, cool: lerp(.7, .84, f / 4) - calm * .15, gamma: 1.45, keep: [[COR_VP[0], COR_VP[1], .03, 1]], spots: sp }); },
+    render(p) { let nn = 0;
+      [...q(".chat").children].forEach((el, i) => { const ai = el.classList.contains("ai"), t = seg(p, ...(ai ? [m * step + step * .5, 1] : tStep(i)));
+        el.style.opacity = t; el.style.transform = `translateY(${(1 - ease(t)) * -18}px)`;
+        if (!ai) { el.style.background = heatColor(Math.min(.94, .64 + i * .075)); if (t > .5) nn++; } });
+      const c = q(".cnt"); if (c) c.textContent = nn >= m ? d.count : Math.round(d.count * nn / m); on(q(".e"), p > 1 - step * .3); } };
+};
+
+// reveal · the core — four pillars, four letters; each pillar heats up as its letter locks
+const GLY = "BDPRSMFW#%&";
+const pillarsZoom = () => { const span = (PILLARS[3].u - PILLARS[0].u + PILLARS[0].w) * IA; return Math.min(1, (LAND ? VW * .42 : VW - L - R) / (span * coverK())); };
+K.reveal = d => { let q; const code = String(d.code || "????").slice(0, 4).split(""), ax = d.axes || [], bd = d.badges || [], hp = d.hidden_persona;
+  const title = a => a.borderline ? `${a.title} · ${a.left}/${a.right} 混血` : a.title;
+  // "B Builder 真动手": the letter, the word it stands for, and what that means in plain words
+  const pole = (a, side) => `<span class="pl ${side === "right" ? "r" : ""} ${a.letter === a[side] ? "on" : ""}"><b>${esc(a[side])}</b>${esc(a[side + "_word"] || "")}<br><small>${esc(a[side + "_gloss"] || a[side + "_title"] || "")}</small></span>`;
+  return { kind: "reveal", img: "pillars", focal: [PIL_C, .5], comp: "核心", path: "/dev/core", beats: [.15, .35, .55, .75, 1],
+    html: `<div class="top"><span class="k">${lt(d, "k")}</span><span class="zh h1">${lt(d, "h")}</span></div>
+      <div class="lets">${code.map(c => `<div class="pin letter">${esc(c)}</div>`).join("")}</div>
+      <div class="bot"><div class="ev fd">${ax.slice(0, 4).map(a => `<div class="row">
+          <div class="hd"><span class="t">${esc(title(a))}</span><span class="mono">${esc(a.name || "")}</span></div>
+          <div class="sc">${pole(a, "left")}<i><u style="left:${clamp(+a.score || 0, 0, 100)}%"></u></i>${pole(a, "right")}</div>
+          ${a.evidence ? `<small class="e">${esc(a.evidence)}</small>` : ""}</div>`).join("")}</div>
+        <div class="fin fd" style="position:absolute;left:0;right:0;bottom:0;opacity:0"><span class="zh hero">${esc(d.name || "")}</span><span class="p">${esc(d.verdict || "")}</span>
+          ${hp ? `<div class="hp-box"><div class="hp-art"><img src="${esc(hp.image)}" alt="${esc(hp.name)}"></div>
+            <div class="hp-meta"><span class="hp-stamp">并发确诊：<b>${esc(hp.code)}</b> · ${esc(hp.name)}</span>
+              <span class="hp-verdict">${esc(hp.verdict)}</span>
+              ${hp.reason ? `<span class="hp-reason">实锤：${esc(hp.reason)}</span>` : ""}</div></div>` : ""}
+          ${bd.length ? `<div class="badges">${bd.slice(0, 3).map(b => `<span class="badge ${esc(b.tone || "")}">${esc(b.tag)}</span>`).join("")}</div>` : ""}
+          ${d.ai_review ? `<div class="ai-review"><small>AI 离职锐评${d.partner ? ` · 最佳搭子：${esc(d.partner)}` : ""}</small>${esc(d.ai_review)}</div>` : ""}</div></div>`,
+    init(f) { q = f; },
+    cam: () => shot([PIL_C, .52], pillarsZoom() * (LAND ? 1 : .9), LAND ? .5 : .36, true),
+    heat: p => { const all = seg(p, .8, 1);
+      return H_({ gain: .95, cool: .42 + all * .2, keep: PILLARS.map((c, i) => [c.u, (c.v0 + c.v1) / 2, 3.045, seg(p, i * .2, i * .2 + .149)]),
+        spots: PILLARS.map((c, i) => [c.u, (c.v0 + c.v1) / 2, 3.04, seg(p, i * .2, i * .2 + .149) * .45 + all * .15]) }); },
+    render(p, cam) { const rows = [...q(".ev").querySelectorAll(".row")];
+      [...q(".lets").children].forEach((el, i) => { const c = PILLARS[i], t = seg(p, i * .2, i * .2 + .149), [x, y] = proj(c.u, (c.v0 + c.v1) / 2, cam), w = c.w * IA * cam.K;
+        el.style.width = w * 1.6 + "px"; el.style.fontSize = w * 1.15 + "px"; el.style.transform = `translate(${x - w * .8}px, ${y - w * .58}px)`;
+        el.textContent = t <= 0 || t >= 1 ? code[i] : GLY[(hash(i * 9 + Math.floor(t * 10)) * GLY.length) | 0];
+        el.classList.toggle("lock", t >= 1); on(rows[i], t >= 1); });
+      const fin = p > .9; fade(q(".ev"), fin ? 0 : 1); fade(q(".fin"), fin ? 1 : 0); } };
+};
+
+// summary · step back from the pillars; your card, ready to share
+K.summary = d => { let q; const ax = d.axes || [], bd = d.badges || [], hp = d.hidden_persona;
+  return { kind: "summary", img: "pillars", focal: [PIL_C, .5], comp: "出口", path: "~/ai-bti-card.png", beats: [1],
+    html: `<div class="card" style="opacity:0"><div class="ct mono"><b>${esc(S.brand)}</b><span>${esc((S.range || []).join(" → "))}</span></div>
+        <div class="ch"><span class="zh ch-title">我的 ${(S.brand.match(/\d{4}/) || ["2026"])[0]} <span class="lime">AI-BTI</span></span><span class="ch-sub">年度 AI 使用人格档案</span></div>
+        <div class="cc-row"><div class="cc wm">${esc(d.code || "")}</div>
+          ${hp ? `<div class="hp-side"><div class="hp-redstamp"><small>并发确诊</small><strong><b>${esc(hp.code)}</b>${esc(hp.name)}</strong></div>
+            <div class="hp-thumb"><img src="${esc(hp.image)}" alt="${esc(hp.name)}"></div></div>` : ""}</div>
+        <div class="cn zh lime">${esc(d.name || "")}</div><div class="cv">${esc(d.verdict || "")}</div>
+        ${hp ? `<div class="chp"><b>${esc(hp.code)} · ${esc(hp.name)}：</b>${esc(hp.verdict)}</div>` : ""}
+        ${bd.length ? `<div class="cb">${bd.slice(0, 3).map(b => `<span class="badge ${esc(b.tone || "")}">${esc(b.tag)}</span>`).join("")}</div>` : ""}
+        <div class="cs">${(d.stats || []).slice(0, 6).map(s => `<div><b class="wm">${esc(s.v)}</b><span>${esc(s.l)}</span></div>`).join("")}</div>
+        <div class="ca">${ax.map(a => { const L_ = a.letter === a.left ? "on" : "", R_ = a.letter === a.right ? "on" : "";
+          return `<div><b class="${L_}">${esc(a.left)}</b><em class="${L_}">${esc(a.left_gloss || a.left_title || "")}</em><i><u style="left:${clamp(+a.score || 0, 0, 100)}%"></u></i><em class="r ${R_}">${esc(a.right_gloss || a.right_title || "")}</em><b class="${R_}">${esc(a.right)}</b></div>`; }).join("")}</div>
+        <div class="cf"><span>${esc(S.privacy)}</span><span>测测你的 AI-BTI</span></div></div>
+      <div class="acts noexport" style="opacity:0"><button data-export="cards">导出图片</button><button data-export="video">导出视频</button><button class="ghost" data-replay>再看一遍（可点右侧跳页）</button></div>`,
+    init(f) { q = f; },
+    cam: () => shot([PIL_C, .5], pillarsZoom() * .9, LAND ? .5 : .32, true),
+    heat: () => H_({ gain: .9, cool: .6, keep: PILLARS.map(c => [c.u, (c.v0 + c.v1) / 2, 3.045, .85]), spots: PILLARS.map(c => [c.u, (c.v0 + c.v1) / 2, 3.04, .12]) }),
+    render(p) { const card = q(".card"), acts = q(".acts"), top = 58, gap = 14, ah = 44;
+      let w, x, y, h;
+      if (LAND) { h = Math.min(VH - 2 * top, 760); w = h * .66; x = clamp((VW - w) / 2, L + 190, VW - R - w); y = (VH - h) / 2; }
+      else { const extra = EXPORT ? 0 : ah + gap; w = VW - L - R; h = Math.min(w / .66, VH - top - 40 - extra); w = Math.min(w, h * .72); x = L; y = top + Math.max(0, (VH - top - 40 - h - extra) / 2); }
+      card.style.width = w + "px"; card.style.height = h + "px"; card.style.transform = `translate(${x}px, ${y}px)`;
+      if (card.dataset.w !== String(Math.round(w))) { card.dataset.w = Math.round(w); fitText(card); }
+      acts.style.transform = LAND ? `translate(${L}px, ${VH - 64 - ah}px)` : `translate(${L}px, ${y + h + gap}px)`;
+      fade(card, p > .4 ? 1 : 0); fade(acts, p > .6 ? 1 : 0); } };
+};
+
+// replay · that night — the tower again, but this time we zoom into your window and read what you typed, at the real times
+K.replay = d => { let q; const C = (d.chat || []).slice(0, 6), m = C.length; if (!m) return null;
+  const step = 1 / (m + 1), tStep = i => [i * step + step * .35, (i + 1) * step];
+  const tone = r => r === "rage" ? .93 : r === "cheer" ? .74 : .6;
+  return { kind: "replay", img: "tower", focal: ME, comp: d.night ? "那一夜" : "那一天", path: `~/projects/${d.project || "…"}/${d.date || ""}`, beats: Array.from({ length: m + 1 }, (_, i) => (i + 1) / (m + 1)),
+    html: `<div class="top"><span class="mono lime x a" style="display:block">${esc(plain(ln(d, "k")?.t))}</span><div class="x a"><span class="zh h1">${lt(d, "h")}</span></div></div>
+      <div class="bot"><div class="chat">${C.map(c => `<div class="msg"><time>${esc(c.time)}${c.day ? `<sup>+${c.day}</sup>` : ""}</time>${esc(c.text)}</div>`).join("")}</div>
+        <span class="n x e">${lt(d, "n")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot(ME, Math.exp(lerp(Math.log(LAND ? 1.05 : .95), Math.log(2.1), easeIO(seg(p, 0, 1 - step)))), .34, true),
+    heat: p => { let hot = 0, last = 0;
+      C.forEach((c, i) => { const t = seg(p, ...tStep(i)); if (t > 0) { last = t * tone(c.role); if (c.role === "rage") hot += t; } });
+      return H_({ gain: 1, cool: .82, night: .995, off: .3, grid: WIN_GRID, keep: [[ME[0], ME[1], .011, 1]],
+        spots: [[ME[0], ME[1], .011 + hot * .002, .2 + last * .5 + hot * .08]] }); },
+    render(p) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .02));
+      [...q(".chat").children].forEach((el, i) => { const t = seg(p, ...tStep(i));
+        el.style.opacity = t; el.style.transform = `translateY(${(1 - ease(t)) * 16}px)`; el.style.background = heatColor(tone(C[i].role));
+        el.style.display = t > 0 || EXPORT ? "" : "none"; });
+      on(q(".e"), p > 1 - step * .4); } };
+};
+
+// capsule · two chairs, a year apart — the first-weeks you sits on the left, the you of last week on the right
+K.capsule = d => { let q; const T = d.then || {}, N = d.now || {};
+  return { kind: "capsule", img: "chairs", focal: [.5, .6], comp: "时间胶囊", path: "~/.history/then-vs-now", beats: [.33, .66, 1],
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x h"><span class="zh h1">${lt(d, "h")}</span></div></div>
+      <div class="bot"><div class="pair"><div class="then"><span class="mono">${esc(T.quote?.date || "")} ${esc(T.quote?.time || "")} · 那时的你</span><span class="q">“${esc(T.quote?.text || "")}”</span></div>
+        <div class="now"><span class="mono">${esc(N.quote?.date || "")} ${esc(N.quote?.time || "")} · 现在的你</span><span class="q">“${esc(N.quote?.text || "")}”</span></div></div>
+        <span class="n x e">${lt(d, "n")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot([lerp(CHAIR[0].c[0] + .1, CHAIR[1].c[0] - .1, easeIO(seg(p, .3, .66))), .57], lerp(1.25, 1.05, ease(seg(p, .66, 1))), .5),
+    heat: p => { const a = seg(p, .05, .33), b = seg(p, .38, .66), w = seg(p, .7, 1);
+      return H_({ gain: .95, cool: .45, gamma: 1.15, keep: [[CHAIR[0].c[0], CHAIR[0].c[1], 2.07, .25 + a * .5 - b * .25], [CHAIR[1].c[0], CHAIR[1].c[1], 2.07, .15 + b * .85]],
+        spots: [[CHAIR[1].c[0], CHAIR[1].c[1], 2.06, b * .25 + w * .1]] }); },
+    render(p) { on(q(".a"), p > .02); on(q(".h"), p > .7); on(q(".then"), p > .2); on(q(".now"), p > .55); on(q(".e"), p > .8); } };
+};
+
+// letter · the light falls once more; the AI writes back, one line at a time
+K.letter = d => { let q; const B = lines(d, "b"), n = B.length; if (!n) return null;
+  return { kind: "letter", img: "fall", focal: FALL_POOL, comp: "回信", path: "~/.ai/letter.txt", beats: [.5, 1],
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span></div>
+      <div class="bot body">${B.map(l => `<span class="p x l">${mark(l.t)}</span>`).join("")}<span class="sign x s">${esc(d.sign || "")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot(FALL_POOL, lerp(1, 1.2, ease(p)), .45),
+    heat: p => H_({ gain: .9, cool: .55, gamma: 1.3, spots: [[FALL_TOP[0], .47, 9.02, .15 + .45 * ease(p)], [FALL_POOL[0], FALL_POOL[1], .05, .1 + .4 * ease(p)]] }),
+    render(p) { on(q(".a"), p > .02); [...q(".body").querySelectorAll(".l")].forEach((el, i) => on(el, p > (i + .5) / (n + 1)));
+      on(q(".s"), p > .92); } };
+};
+
+// rank · multi-board leaderboard — every window is someone else; switching boards re-lights the tower
+K.rank = d => { let q; const boards = d.boards && d.boards.length ? d.boards : null;
+  if (!boards) {
+    const big = ln(d, "big"), B = lines(d, "b"), pct = clamp(d.pct ?? .5, 0, .999);
+    return { kind: "rank", img: "tower", focal: ME, comp: "排行榜", path: "/proc/leaderboard", beats: [.45, 1],
+      html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x a"><span class="wm num lime"><span class="cnt">${esc(big?.t || "")}</span></span></div>
+        <span class="zh h1 x a" style="font-size:clamp(26px,6.6vw,44px);margin-top:var(--s1)">${lt(d, "h")}</span>
+        <span class="n x c">每扇窗是一个人。没你能烧的，灯都灭了。</span></div>
+        <div class="bot">${B.map(l => `<span class="p x b">${mark(l.t, "hot")}</span>`).join("")}<span class="n x b">${lt(d, "n")}</span></div>`,
+      init(f) { q = f; },
+      cam: p => shot(lerpV([.505, .55], ME, easeIO(seg(p, .45, 1))), Math.exp(lerp(Math.log(LAND ? 1 : .86), Math.log(1.3), easeIO(seg(p, .45, 1)))), .62, true),
+      heat: p => { const off = ease(seg(p, .05, .45)) * pct;
+        return H_({ gain: 1, cool: lerp(1, .88, off), night: off * .995, off: .3, grid: WIN_GRID, keep: [[ME[0], ME[1], .011, 1]], spots: [[ME[0], ME[1], .011, .2 + off * .5]] }); },
+      render(p) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .03)); on(q(".c"), p > .2);
+        const c = q(".cnt"); if (c && big) c.textContent = countStr(big.t, ease(seg(p, .05, .45)));
+        q(".bot").querySelectorAll(".b").forEach((e, i) => on(e, p > .5 + i * .06)); } };
+  }
+  const n = boards.length, beats = Array.from({ length: n }, (_, i) => (i + 1) / n), fmtP = v => { const x = v * 100; return x >= 99.9 ? "99.9%" : x >= 99 ? x.toFixed(1) + "%" : Math.max(1, Math.round(x)) + "%"; };
+  let lastIdx = -1;
+  return { kind: "rank", img: "tower", focal: ME, comp: "多维榜单", path: boards.map(b => `/proc/rank/${b.key}`), beats,
+    html: `<div class="top"><div class="rank-tabs x a">${boards.map((b, i) => `<button type="button" class="rank-tab" data-rank-idx="${i}">${esc(b.tab)}</button>`).join("")}</div>
+      <span class="k x a">${lt(d, "k")}</span><div class="x a"><span class="wm num lime"><span class="cnt">${esc(fmtP(boards[0].pct))}</span></span></div>
+      <span class="tier-pill x a">${esc(boards[0].tier)}</span>
+      <span class="zh h1 x a hd" style="font-size:clamp(24px,6vw,40px);margin-top:var(--s1)">${esc(boards[0].headline)}</span></div>
+      <div class="bot"><span class="p x b rst">${esc(boards[0].roast)}</span><span class="p x b sub" style="color:var(--hot)">${esc(boards[0].sub)}</span><span class="n x b ft">${esc(boards[0].footnote)}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot(lerpV([.505, .55], ME, easeIO(p)), Math.exp(lerp(Math.log(LAND ? 1 : .86), Math.log(1.32), easeIO(p))), .62, true),
+    heat: p => { const i = Math.min(n - 1, Math.floor(p * n * .999)), prev = Math.max(0, i - 1), loc = clamp((p * n) - i, 0, 1);
+      const off = lerp(clamp(boards[prev].pct, 0, .995), clamp(boards[i].pct, 0, .995), i === 0 ? ease(loc) : easeIO(clamp(loc * 2.2, 0, 1)));
+      return H_({ gain: 1, cool: lerp(1, .88, off), night: off * .995, off: .3, grid: WIN_GRID, keep: [[ME[0], ME[1], .011, 1]], spots: [[ME[0], ME[1], .011, .2 + off * .5]] }); },
+    render(p) { const i = Math.min(n - 1, Math.floor(p * n * .999)), B = boards[i], pctTxt = fmtP(B.pct), loc = clamp(p * n - i, 0, 1);
+      q(".top").querySelectorAll(".a").forEach(e => on(e, p > .02));
+      q(".bot").querySelectorAll(".b").forEach((e, k) => on(e, loc > .25 + k * .06 || i > 0));
+      if (lastIdx !== i) { lastIdx = i;
+        [...q(".rank-tabs").children].forEach((t, k) => t.classList.toggle("on", k === i));
+        q(".tier-pill").textContent = B.tier; q(".hd").textContent = B.headline; q(".rst").textContent = B.roast; q(".sub").textContent = B.sub || ""; q(".ft").textContent = B.footnote;
+        const sec = q(".top").parentElement; fitText(sec); fitScene(sec); }
+      q(".cnt").textContent = i === 0 ? countStr(pctTxt, ease(clamp(loc * 1.4, 0, 1))) : pctTxt; } };
+};
+
+// agents · your AI legion + favorite model & favorite agent
+K.agents = d => { let q; const ags = (d.agents || []).slice(0, 5), fm = d.favorite_model, fa = d.favorite_agent;
+  const maxT = Math.max(1, ...ags.map(a => a.tokens || 0)), hasFav = !!(fm || fa);
+  const beats = fm && fa ? [.34, .68, 1] : hasFav ? [.5, 1] : [1];
+  return { kind: "agents", img: "hall", focal: HALL_VP, comp: "AI 军团", path: "~/.agents/usage", beats,
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x d1 a"><span class="zh h1">${lt(d, "h")}</span></div>
+        <span class="p x d2 a">${lt(d, "b")}</span><span class="n x d3 a">${lt(d, "n")}</span></div>
+      <div class="bot" style="min-height:190px">
+        <div class="ag-list fd">${ags.map(a => {
+          const w = a.tokens ? Math.max(6, Math.round((a.tokens / maxT) * 100)) : 5;
+          const val = a.tokens ? `${a.tokens_label} · ${a.prompts} 句` : `${a.sessions} 次会话`;
+          return `<div class="ag-row"><span class="nm">${esc(a.name)}</span><span class="val">${esc(val)}</span><div class="bar"><b style="width:${w}%"></b></div></div>`;
+        }).join("")}</div>
+        ${fm ? `<div class="fav-box fav-m fd" style="opacity:0"><span class="k">你今年最爱的模型是</span>
+          <span class="wm fav-name lime">${esc(fm.model)}</span>
+          <span class="p" style="color:var(--hot)">耗费 Token ${esc(fm.tokens_label)}${fm.share ? ` · 占全盘 ${Math.round(fm.share * 100)}%` : ""}</span>
+          <span class="fav-roast">${esc(fm.roast || "")}</span></div>` : ""}
+        ${fa ? `<div class="fav-box fav-a fd" style="opacity:0"><span class="k">你今年最爱的 Agent 是</span>
+          <span class="wm fav-name lime">${esc(fa.name)}</span>
+          <span class="p" style="color:var(--hot)">${fa.tokens_label ? `耗费 ${esc(fa.tokens_label)} token · ` : ""}${fa.prompts} 句对话 · ${fa.sessions} 次会话</span>
+          <span class="fav-roast">${esc(fa.roast || "")}</span></div>` : ""}
+      </div>`,
+    init(f) { q = f; },
+    cam: p => shot(HALL_VP, lerp(1, 1.18, ease(p)), .54),
+    heat: p => H_({ gain: lerp(.65, .98, ease(p)), cool: .65, gamma: 1.2, keep: HALL_HOT.map(c => [c[0], c[1], .02, 1]) }),
+    render(p) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .04));
+      const b1 = beats.length === 1 ? true : p < beats[0] + .02;
+      const b2 = fm && (beats.length === 3 ? (p >= beats[0] + .02 && p < beats[1] + .02) : beats.length === 2 && !fa && p >= beats[0] + .02);
+      const b3 = fa && (beats.length === 3 ? p >= beats[1] + .02 : beats.length === 2 && !fm && p >= beats[0] + .02);
+      fade(q(".ag-list"), b1 ? 1 : 0);
+      if (q(".fav-m")) fade(q(".fav-m"), b2 ? 1 : 0);
+      if (q(".fav-a")) fade(q(".fav-a"), b3 ? 1 : 0); } };
+};
+
+// claude_ban · the cracked wall — Anthropic's ban log & survival record
+K.claude_ban = d => { let q; const big = ln(d, "big"), bn = d.ban_count | 0, evs = (d.events || []).slice(0, 4);
+  return { kind: "claude_ban", img: "crack", focal: CRACK.c, comp: "封禁档案", path: "/var/log/anthropic/ban.log", beats: [.35, .72, 1],
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x d1 a">${bigLine(big)}</div>
+      <div class="ban-stamp${bn === 0 ? " safe" : ""}">${bn >= 1 ? `BANNED ×${bn}` : "SURVIVOR · 0"}</div></div>
+      <div class="bot">${evs.length ? `<div class="ban-list">${evs.map((e, i) => `<div class="ban-item x bi${i}"><time>${esc(e.date)}</time><em class="${e.reinstated ? "ok" : e.refund_usd ? "rf" : ""}">${esc(e.status)}</em><span>${esc(e.summary)}</span></div>`).join("")}</div>` : ""}
+      <span class="p x b">${lt(d, "b", 0, bn ? "red" : "lime")}</span><span class="n x e">${lt(d, "n")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot(CRACK.c, lerp(1, 1.32, ease(seg(p, 0, .72))), .5),
+    heat: p => { const s = ease(seg(p, .06, .35)), hot = bn >= 1 ? s * clamp(.45 + bn * .18, .55, 1) : s * .18;
+      return H_({ gain: .95, cool: bn >= 1 ? .36 : .5, gamma: 1.25, keep: [[CRACK.u, .47, 9.035, .15 + hot * .85]],
+        spots: [[CRACK.u, .47, 9.02, s * .03 + hot * .6], [CRACK.u, .47, 6.07, hot * .24]] }); },
+    render(p) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .04));
+      const st = q(".ban-stamp"); if (st) { const k = seg(p, .36, .52); st.style.opacity = k > 0 ? 1 : 0; st.style.transform = `rotate(-6deg) scale(${lerp(2.2, 1, k * k)})`; }
+      evs.forEach((_, i) => on(q(".bi" + i), p > .52 + i * .08));
+      on(q(".b"), p > .42); on(q(".e"), p > .82); } };
+};
+
+// spare pages (compose.py --extra): one space each, copy in the standard type
+const GEN = { tokens: "hall", bill: "fall", energy: "reactor", agents: "hall", calendar: "tower", clock: "tower", latest: "tower", sleep: "tower", marathon: "corridor",
+  overtime: "tower", one_night: "plain", first_pr: "door", keyword: "hall", soft: "chairs", projects: "plain",
+  // habits.py pages: each habit gets the space whose temperature tells its story best
+  catchphrase: "hall", minimal: "corridor", boss: "fall", nickname: "chairs", reply_speed: "corridor", left_on_read: "door",
+  handsfree: "reactor", error_feeder: "crack", regret: "arches", cheer: "fall", words: "hall", day_night: "tower", hopping: "plain",
+  rage_hour: "crack", farewell: "door" };
+const COMP = { catchphrase: "开口禅", minimal: "极简主义", boss: "老板椅", nickname: "昵称", reply_speed: "回复速度", left_on_read: "已读不回",
+  handsfree: "甩手掌柜", error_feeder: "报错搬运", regret: "后悔药", cheer: "欢呼", words: "字数", day_night: "昼与夜", hopping: "横跳",
+  rage_hour: "高危时段", farewell: "告别", one_night: "一夜项目", tokens: "token", bill: "账单", energy: "电表", agents: "你的 AI 们",
+  calendar: "日历", clock: "时钟", latest: "最晚一句", sleep: "失眠", marathon: "马拉松", overtime: "夜班", first_pr: "第一个 PR",
+  keyword: "关键词", soft: "软肋", projects: "工地" };
+K.generic = d => { let q; const img = GEN[d.kind] || "hall", big = ln(d, "big"), word = ln(d, "word"), qt = ln(d, "q");
+  return { kind: d.kind, img, focal: FOCAL[img], comp: COMP[d.kind] || d.kind, path: `~/${d.kind}`, beats: [.5, 1],
+    html: `<div class="top"><span class="k x a">${lt(d, "k")}</span><div class="x d1 a">${big ? bigLine(big) : word ? `<span class="zh ${Array.from(word.t).length > 7 ? "h1" : "hero"} lime">${esc(word.t)}</span>` : `<span class="zh h1">${lt(d, "h")}</span>`}</div>${big || word ? `<span class="zh h1 x a" style="font-size:clamp(24px,6vw,40px);margin-top:var(--s1)">${lt(d, "h")}</span>` : ""}</div>
+      <div class="bot"><span class="p x b">${lt(d, "b")}</span>${qt ? `<span class="p x b">“${esc(qt.t)}”</span>` : ""}<span class="n x b">${lt(d, "n")}</span></div>`,
+    init(f) { q = f; },
+    cam: p => shot(FOCAL[img], lerp(1, 1.15, ease(p)), .5),
+    heat: () => H_({ gamma: 1.25, cool: .8 }),
+    render(p) { q(".top").querySelectorAll(".a").forEach(e => on(e, p > .05)); q(".bot").querySelectorAll(".b").forEach(e => on(e, p > .6));
+      const c = q(".cnt"); if (c && big && isNum((big.pre || "") + big.t)) c.textContent = countStr((big.pre || "") + big.t, ease(seg(p, .05, .45))); } };
+};
+
+/* ================= build ================= */
+function build() {
+  $("#scenes").innerHTML = ""; VT.m.clear();
+  PJ = projects(S.pages);
+  const defs = [K.entry()].concat(S.pages.map(d => { try { return (K[d.kind] || K.generic)(d); } catch (e) { (window.__errs = window.__errs || []).push(d.kind + ": " + e.message); return null; } })).filter(Boolean);
+  SC = defs.map(def => { const sec = document.createElement("section"); sec.className = `scene sc-${def.kind} ${def.cls || ""}`; sec.innerHTML = def.html;
+    $("#scenes").appendChild(sec); def.sec = sec; def.init(s => sec.querySelector(s)); return def; });
+  BEATS = []; SC.forEach((s, si) => s.beats.forEach((p, bi) => BEATS.push({ si, p, bi })));
+  $("#gauge").innerHTML = SC.map((s, i) => `<button type="button" class="gi" data-si="${i}" data-name="${esc(pick(s.comp, 0))}" title="${esc(pick(s.comp, 0))}"><i></i></button>`).join("");
+  $("#depthN").textContent = pad2(SC.length - 1);
+  const yr = (S.brand.match(/\d{4}/) || [""])[0]; $("#brand").innerHTML = `${esc(S.brand.replace(yr, "").trim() || "AI-BTI")} <span class="lime">${esc(yr)}</span>`;
+  hud(0);
+}
+const assets = () => [...new Set(SC.map(s => s.img))];
+const images = () => [...new Set([...document.querySelectorAll("#scenes img")].map(i => i.src))];
+
+/* ================= beat driver: one gesture = one complete transition ================= */
+let cur = 0, anim = null, frozen = null, lastInput = 0, wheelAcc = 0, used = false, ready = false, seenEnd = false;
+const pick = (v, bi) => Array.isArray(v) ? v[Math.min(bi, v.length - 1)] : v;
+// "~/projects/my-project/.history" → "~/…/my-project/.history" when the bar is narrow
+function fitPath(t) { const max = Math.floor((VW - 2 * L - 150) / 7.4); if (t.length <= max) return t; const seg_ = t.split("/");
+  while (seg_.length > 2) { seg_.splice(1, 1); const r = [seg_[0], "…", ...seg_.slice(1)].join("/"); if (r.length <= max || seg_.length <= 2) return r; } return t; }
+function hud(bi) { const B = BEATS[bi]; if (!B) return; const s = SC[B.si];
+  if (!EXPORT && (s.kind === "summary" || bi === BEATS.length - 1)) { seenEnd = true; $("#gauge").classList.add("jumpable"); }
+  $("#path").textContent = fitPath(pick(s.path, B.bi)); $("#comp").textContent = pick(s.comp, B.bi); $("#depth").textContent = pad2(B.si);
+  [...$("#gauge").children].forEach((g, i) => { g.classList.toggle("on", i === B.si); g.classList.toggle("past", i < B.si); });
+  $("#beats").innerHTML = s.beats.map((_, i) => `<i class="${i === B.bi ? "on" : ""}"></i>`).join(""); $("#hint").style.opacity = bi === 0 ? 1 : 0; }
+function showLayer(si, o) { const el = SC[si].sec; el.classList.toggle("vis", o > .002); el.style.opacity = o; }
+const scrimOf = (si, p) => SC[si].scrim ? SC[si].scrim(p) : 1;
+const layer = (si, p, cam) => ({ img: SC[si].img, cam, heat: SC[si].heat(p) });
+const durOf = (a, b) => BEATS[a].si !== BEATS[b].si ? 1600 : SC[BEATS[b].si].dur || 1000;
+// draw one frame: either resting on beat st.cur, or st.t (0..1) of the way from beat st.a to beat st.b
+function frame(st, dt) {
+  // entry-shot state defaults; the entry scene's render overrides them while it is on screen
+  $("#world").style.clipPath = "none"; $("#world .boot").style.opacity = 0; $("#cover .photo").style.opacity = 0;
+  let A, B = null, mixB = 0, rev = [0, 0, -1], scrim;
+  if (st.a !== undefined) {
+    const e = easeIO(st.t), a = BEATS[st.a], b = BEATS[st.b];
+    if (a.si === b.si) { const p = lerp(a.p, b.p, e), S_ = SC[a.si], cam = S_.cam(p); A = layer(a.si, p, cam); scrim = scrimOf(a.si, p);
+      SC.forEach((_, i) => showLayer(i, i === a.si ? 1 : 0)); S_.render(p, cam); }
+    else {
+      // transitions are defined in the forward direction (lo → hi); going back plays the same move in reverse
+      const fwd = st.b > st.a, lo = fwd ? a : b, hi = fwd ? b : a, u = fwd ? e : 1 - e;
+      const X = SC[lo.si], Y = SC[hi.si], pX = lo.p, pY = lerp(0, hi.p, seg(u, .55, 1)), cx = X.cam(pX), cy = Y.cam(pY);
+      let camX, camY;
+      if (X.img === Y.img) { camX = camY = lerpCam(cx, cy, easeIO(u)); A = { img: X.img, cam: camX, heat: lerpH(X.heat(pX), Y.heat(pY), u) }; }
+      else {   // dive: zoom into this space's portal (door, window, far end...) while the next space opens out of it
+        const zi = easeIO(seg(u, 0, .75));
+        camX = { f: lerpV(cx.f, X.focal, zi), K: cx.K * Math.exp(Math.log(7) * Math.pow(u, 1.5)), rot: 0, o: lerpV(cx.o, cy.o, zi) };
+        const fp = proj(X.focal[0], X.focal[1], camX), sB = Math.exp(lerp(Math.log(.12), 0, easeIO(seg(u, .2, 1))));
+        camY = { f: cy.f, K: cy.K * sB, rot: 0, o: lerpV(fp, cy.o, easeIO(seg(u, .35, 1))) };
+        A = layer(lo.si, pX, camX); B = layer(hi.si, pY, camY); A.heat.gain *= lerp(1, .22, seg(u, .12, .6));   // the space you leave goes dark as you pass through it
+        mixB = seg(u, .18, .62); rev = [camY.o[0], camY.o[1], camY.K * (.5 + 4 * Math.pow(seg(u, .5, 1), 2))]; }
+      scrim = lerp(scrimOf(lo.si, pX), scrimOf(hi.si, pY), u);
+      const ol = 1 - seg(u, 0, .35), oh = seg(u, .55, 1);
+      SC.forEach((_, i) => showLayer(i, i === lo.si ? ol : i === hi.si ? oh : 0));
+      if (ol > 0) X.render(pX, camX); if (oh > 0) Y.render(pY, camY); }
+  } else { const b = BEATS[st.cur], cam = SC[b.si].cam(b.p); A = layer(b.si, b.p, cam); scrim = scrimOf(b.si, b.p);
+    SC.forEach((_, i) => showLayer(i, i === b.si ? 1 : 0)); SC[b.si].render(b.p, cam); }
+  if (EXPORT) vtApply();
+  measureZones(dt);
+  $("#scrim").style.opacity = scrim;
+  GLR(A, B, mixB, rev, TIME);
+}
+let lastNow = 0;
+function tick(now) {
+  TIME = now / 1000; const dt = lastNow ? now - lastNow : 0; lastNow = now;
+  try {
+    if (frozen) frame(frozen, dt);
+    else if (anim) { const t = clamp((now - anim.t0) / anim.dur); frame({ a: anim.a, b: anim.b, t }, dt); if (t >= 1) { cur = anim.b; anim = null; hud(cur); } }
+    else frame({ cur }, dt);
+  } catch (e) { (window.__errs = window.__errs || []).push(String(e && e.stack || e)); }
+  requestAnimationFrame(tick);
+}
+function go(dir) { if (!ready || anim || frozen) return false; const nb = clamp(cur + dir, 0, BEATS.length - 1); if (nb === cur) return false;
+  anim = { a: cur, b: nb, t0: performance.now(), dur: durOf(cur, nb) }; hud(nb); return true; }
+function goTo(nb) { if (!ready || anim || frozen) return false; nb = clamp(nb, 0, BEATS.length - 1); if (nb === cur) return false;
+  anim = { a: cur, b: nb, t0: performance.now(), dur: durOf(cur, nb) }; hud(nb); return true; }
+
+/* ---------- input: wheel, swipe, tap, keys ---------- */
+const audio = $("#bgm");
+let musicWanted = true;
+function music(force) { if (EXPORT) return; if (force !== undefined) musicWanted = force;
+  if (musicWanted && audio.paused) { if (!audio.src) { audio.src = S?.bgm || "assets/bgm-ticking-meadow.m4a"; audio.volume = .55; } audio.play().catch(() => {}); }
+  if (!musicWanted && !audio.paused) audio.pause();
+  $("#music").classList.toggle("off", !musicWanted); }
+function act(el) {
+  if (el.id === "music") return music(!musicWanted);
+  if (el.classList.contains("gi") && seenEnd) {
+    const si = +el.dataset.si, tb = BEATS.findIndex(b => b.si === si);
+    if (tb >= 0) goTo(tb);
+    return;
+  }
+  if (el.classList.contains("rank-tab")) {
+    const idx = +el.dataset.rankIdx, rsi = SC.findIndex(s => s.kind === "rank");
+    if (rsi >= 0) { const tb = BEATS.findIndex(b => b.si === rsi && b.bi === idx); if (tb >= 0) goTo(tb); }
+    return;
+  }
+  if (el.classList.contains("tile")) { const id = el.dataset.vid; state.hidden = state.hidden.includes(id) ? state.hidden.filter(x => x !== id) : [...state.hidden, id];
+    // the top project's fan uses the same pictures: rebuild it so a hidden picture never shows up there
+    const tp = SC.find(s => s.kind === "top_project"); if (tp) { const fan = tp.sec.querySelector(".fan"), o = PJ.find(x => x.top) || PJ[0];
+      fan.innerHTML = (o?.vis || []).filter(f => !isHidden(f)).map(f => `<img class="pin" src="${esc(url(f))}" alt="" draggable="false">`).join(""); }
+    return; }
+  if (el.dataset.export) return exportReport(el.dataset.export);
+  if (el.dataset.replay !== undefined) { anim = null; cur = 0; hud(0); return; }
+}
+if (!EXPORT) {
+  addEventListener("wheel", e => { e.preventDefault(); const now = performance.now();
+    if (now - lastInput > 220) { used = false; wheelAcc = 0; } lastInput = now;
+    if (anim || used) return; wheelAcc += e.deltaY; if (Math.abs(wheelAcc) > 24) { if (go(Math.sign(wheelAcc))) used = true; wheelAcc = 0; } }, { passive: false });
+  let py = null;
+  addEventListener("pointerdown", e => { if (e.isPrimary) py = e.clientY; });
+  addEventListener("pointerup", e => { if (!e.isPrimary || py === null) return; const dy = py - e.clientY; py = null;
+    if ($("#overlay").classList.contains("on")) return;
+    if (Math.abs(dy) > 36) { if (go(dy > 0 ? 1 : -1)) music(); return; }   // a swipe counts as a user gesture, so the music may start here
+    const hit = e.target.closest && e.target.closest("button, .tile");
+    if (hit) return act(hit);
+    if (e.pointerType !== "mouse" || e.button === 0) { if (go(1)) music(); } });
+  addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+  addEventListener("keydown", e => { if ($("#overlay").classList.contains("on")) return;
+    if (["ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); if (go(1)) music(); }
+    if (["ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); go(-1); } });
+}
+
+/* ---------- export through the local server (render/serve.mjs) ---------- */
+async function exportReport(kind) {
+  const ov = $("#overlay"); ov.className = "on";
+  ov.innerHTML = `<span class="mono lime">EXPORT · ${kind === "video" ? "VIDEO" : "IMAGES"}</span><h3>正在导出${kind === "video" ? "视频" : "图片"}…</h3>
+    <p>在你的电脑上渲染，不会上传。${kind === "video" ? "视频要逐帧渲染，大约需要几分钟。" : ""}</p><div class="prog"><b></b></div>`;
+  try {
+    const r = await fetch("api/export", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: kind, state }) });
+    if (!r.ok) throw new Error(await r.text());
+    const { job } = await r.json();
+    for (;;) {
+      await new Promise(res => setTimeout(res, 800));
+      const s = await (await fetch("api/job/" + job)).json();
+      ov.querySelector(".prog b").style.width = (s.progress * 100).toFixed(1) + "%";
+      if (s.status === "done") {
+        const main = s.files.filter(f => /zip|share|mp4/.test(f.name));
+        ov.innerHTML = `<span class="mono lime">DONE</span><h3>导出好了</h3><p>全部文件都在 ${esc(s.dir)}</p><div class="links">${(main.length ? main : s.files).map(f => `<a href="${f.url}" download="${esc(f.name)}">${/zip/.test(f.name) ? "全部图片（zip）" : /share/.test(f.name) ? "分享卡" : /mp4/.test(f.name) ? "视频" : esc(f.name)}</a>`).join("")}</div>
+          <button class="ghost" onclick="this.parentNode.className=''">返回</button>`;
+        return;
+      }
+      if (s.status === "error") throw new Error(s.error);
+    }
+  } catch (e) {
+    ov.innerHTML = `<h3>没能在页面里导出</h3><p>请在终端运行 <code>node render/serve.mjs</code>，再用它打开的页面导出。<br>${esc(e.message || e)}</p><button class="ghost" onclick="this.parentNode.className=''">返回</button>`;
+  }
+}
+
+/* ---------- export API (driven by render.mjs over the DevTools protocol) ---------- */
+let TL = null;
+const holdOf = k => {
+  const B = BEATS[k], s = SC[B.si], isLast = B.bi === s.beats.length - 1;
+  if (s.kind === "summary") return 5.0;
+  if (s.kind === "reveal" && isLast) return 4.0;
+  const pg = B.si > 0 ? S.pages[B.si - 1] : null;
+  if (!pg) return isLast ? 2.4 : 1.8;
+  let chars = (pg.lines || []).reduce((acc, l) => acc + plain(l.t).length, 0);
+  if (pg.kind === "agents") chars = B.bi === 0 ? (pg.agents?.length || 3) * 14 : 42;
+  else if (pg.kind === "rank" && pg.boards?.length) { const bd = pg.boards[Math.min(B.bi, pg.boards.length - 1)]; chars = (bd.headline?.length || 0) + (bd.roast?.length || 0) + (bd.sub?.length || 0); }
+  else if (pg.kind === "claude_ban" && isLast) chars += (pg.events?.length || 0) * 16;
+  else if (pg.kind === "receipt" && isLast) chars += ((pg.mail_billing?.by_vendor?.length || 0) + (pg.items?.length || 0)) * 10;
+  else if (pg.kind === "replay") chars = 24;
+  else if (pg.kind === "letter") chars = isLast ? chars : Math.round(chars / Math.max(1, s.beats.length));
+  else if (!isLast) chars = Math.round(chars * 0.45);
+  const sec = clamp(1.6 + chars / 13, 1.8, 6.2);
+  return isLast && s.kind === "letter" ? Math.max(4.5, sec) : +sec.toFixed(2);
+};
+function timeline() { const items = [{ b: 0, start: 0, tr: 0, hold: 2.4 }]; let t = 2.4;
+  for (let k = 1; k < BEATS.length; k++) { const tr = durOf(k - 1, k) / 1000, hold = holdOf(k); items.push({ b: k, start: t, tr, hold }); t += tr + hold; }
+  return { items, total: t }; }
+async function loadAll(progress) {
+  let n = 0; const imgs = [location.origin + "/assets/gen/cover.jpg", ...images()], total = assets().length + imgs.length, tickP = () => progress && progress(++n / total);
+  await Promise.all([GLR.load(assets(), tickP), ...imgs.map(src => new Promise(res => { const im = new Image(); im.onload = im.onerror = () => { tickP(); res(); }; im.src = src; }))]);
+}
+let lastSeek = 0, hudAt = -1;
+window.__load = async (story, opts = {}) => {
+  S = story; base = opts.base || ""; state = { hidden: [], ...(opts.state || {}) };
+  metrics(); build(); await loadAll(); await document.fonts.ready; fitText(); fitScenes(); ready = true; TL = timeline();
+  return { pages: SC.map(s => ({ kind: s.kind === "entry" ? "cover" : s.kind })), total: TL.total };
+};
+window.__still = i => {   // one picture per page: the entry's cover shot, every other page's last beat
+  VT.settle = true; VT.m.clear(); ZN.ready = false; TIME = 3;
+  const k = i === 0 ? 0 : BEATS.findLastIndex(b => b.si === i); hud(k); frame({ cur: k }, 0); frame({ cur: k }, 0);
+  return SC[i].kind === "entry" ? "cover" : SC[i].kind;
+};
+window.__cardRect = () => { const r = SC.find(s => s.kind === "summary")?.sec.querySelector(".card").getBoundingClientRect(); return r ? { x: r.left, y: r.top, width: r.width, height: r.height } : null; };
+window.__seek = T => {   // the video frame at time T (seconds); frames are requested in order
+  VT.settle = false; VT.T = T; TIME = T; if (T < lastSeek) { VT.m.clear(); ZN.ready = false; } const dt = Math.max(0, (T - lastSeek) * 1000); lastSeek = T;
+  const it = TL.items.findLast(x => x.start <= T) || TL.items[0], local = T - it.start;
+  if (it.b !== hudAt) { hudAt = it.b; hud(it.b); }
+  frame(it.tr && local < it.tr ? { a: it.b - 1, b: it.b, t: local / it.tr } : { cur: it.b }, dt); return true;
+};
+
+/* ---------- debugging hooks (QA scripts) ---------- */
+window.__jump = i => { anim = null; frozen = null; cur = clamp(i, 0, BEATS.length - 1); hud(cur); };
+window.__freeze = (a, b, t) => { frozen = { a, b, t }; hud(b); };
+window.__errs = window.__errs || []; addEventListener("error", e => window.__errs.push(String(e.message)));
+
+/* ---------- live boot ---------- */
+if (!EXPORT) {
+  fetch("data/story.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(async story => {
+    S = story; base = "data/"; build(); requestAnimationFrame(tick);
+    const hint = $("#hint span");
+    await loadAll(f => hint.textContent = `载入中 ${Math.round(f * 100)}%`); await document.fonts.ready; fitText(); fitScenes();
+    hint.textContent = "↑ 上滑 · 走进去"; $("#hint").classList.add("go"); ready = true; window.__beats = BEATS.length; window.__ready = true;
+  }).catch(e => { const ov = $("#overlay"); ov.className = "on"; ov.innerHTML = `<h3>没有找到报告数据</h3><p>请先生成 out/story.json，再运行 <code>node render/serve.mjs</code>。</p>`; window.__errs.push(String(e)); });
+}
+})();
+</script>
+</body>
+</html>
