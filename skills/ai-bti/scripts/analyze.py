@@ -5,6 +5,7 @@ Every number here is computed, never guessed. The LLM writes jokes from this fil
 not invent figures that are not in it.
 
 Usage: python3 analyze.py [--out DIR] [--plan-usd 200] [--year 2026]
+       python3 analyze.py --weird-only [--year 2026]
 """
 import argparse
 import json
@@ -15,7 +16,7 @@ import subprocess
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
-from surprises import mine as mine_surprises
+from surprises import mine as mine_surprises, weird_requests
 import habits
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -194,19 +195,61 @@ def git_facts(repo, since, until):
 
 # ---------- main analysis ----------
 
+def _count_profanity_text(text, words, has_paste=False):
+    """Count real profanity hits in natural user text (skipping fenced code blocks when pasted)."""
+    if not text or not words:
+        return 0
+    t = re.sub(r"```.*?```", " ", text, flags=re.S)[:200] if has_paste else text
+    total = 0
+    for w in words:
+        if w.isascii() and w.isalpha():
+            total += len(re.findall(rf"\b{re.escape(w)}\b", t, re.I))
+        else:
+            total += habits.count_hits(t, [w])
+    return total
+
+
+def _compile_secret_patterns(patterns_cfg):
+    return [(item["label"], re.compile(item["pattern"])) for item in (patterns_cfg or [])]
+
+
+def _scan_secrets(text, compiled_patterns):
+    """Count secret/credential matches without ever retaining matched plaintext."""
+    if not text or not compiled_patterns:
+        return 0, set()
+    hits = 0
+    labels = set()
+    for label, rx in compiled_patterns:
+        cnt = sum(1 for _ in rx.finditer(text))
+        if cnt:
+            hits += cnt
+            labels.add(label)
+    return hits, labels
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "..", "out"))
     ap.add_argument("--plan-usd", type=float, default=None, help="monthly subscription the user pays (e.g. 200)")
     ap.add_argument("--year", type=int, default=datetime.now().year)
+    ap.add_argument("--weird-only", action="store_true", help="shortlist odd requests directly from local chats without saving transcripts")
     ap.add_argument("--energy", default=os.path.join(REF, "energy.json"), help="energy coefficients (wh per 1k tokens)")
     ap.add_argument("--mail", default=None, help="optional mail.json produced by collect_mail.py (defaults to <out>/mail.json)")
     args = ap.parse_args()
 
+    axes_cfg, weird_cfg = load("axes.json"), load("weird.json")
+    compiled_secrets = _compile_secret_patterns(axes_cfg.get("secret_patterns", []))
+    if args.weird_only:
+        from collect import read_sessions
+        sessions, _, _ = read_sessions(prompts_only=True)
+        candidates = weird_requests(sessions, args.year, redact, weird_cfg, compiled_secrets)
+        print(json.dumps(candidates, ensure_ascii=False))
+        return
+
     raw = json.load(open(os.path.join(args.out, "sessions.json")))
     mail_path = args.mail or os.path.join(args.out, "mail.json")
     mail_data = json.load(open(mail_path)) if os.path.exists(mail_path) else None
-    pricing, axes_cfg = load("pricing.json"), load("axes.json")
+    pricing = load("pricing.json")
     energy = json.load(open(args.energy))
     year_start = datetime(args.year, 1, 1, tzinfo=LOCAL_TZ)
     year_end = datetime(args.year + 1, 1, 1, tzinfo=LOCAL_TZ)
@@ -311,13 +354,28 @@ def main():
 
     short = Counter(norm(p["text"]) for p in prompts if len(p["text"]) <= 12)
     rage_words, polite_words = axes_cfg["rage_words"], axes_cfg["polite_words"]
+    profanity_words = axes_cfg.get("profanity_words", [])
 
     def count_words(text, words):
         return habits.count_hits(text, words)   # negation-aware: "没有问题" is not rage
 
     rage_hits = Counter()
+    profanity_total = 0
+    profanity_prompts = 0
+    secret_leak_prompts = 0
+    secret_leak_hits = 0
+    secret_leak_labels = set()
     for p in prompts:
         rage_hits.update(habits._has(p["text"], rage_words))
+        pc = _count_profanity_text(p["text"], profanity_words, has_paste=bool(p.get("pastes")))
+        if pc:
+            profanity_total += pc
+            profanity_prompts += 1
+        sh, slabels = _scan_secrets(p["text"], compiled_secrets)
+        if sh:
+            secret_leak_prompts += 1
+            secret_leak_hits += sh
+            secret_leak_labels.update(slabels)
     rage = sum(count_words(p["text"], rage_words) for p in prompts)
     polite = sum(count_words(p["text"], polite_words) for p in prompts)
     user_you_right = sum(1 for p in prompts if re.search(r"(你说得对|你说的对|有道理)", p["text"]))
@@ -381,6 +439,9 @@ def main():
         "latest_prompt": {"time": latest["dt"].strftime("%m-%d %H:%M"), "text": redact(latest["text"], 60)} if latest else None,
         "top_short_prompts": short.most_common(8),
         "rage_words_total": rage, "polite_words_total": polite,
+        "profanity_words_total": profanity_total, "profanity_prompts": profanity_prompts,
+        "secret_leak_prompts": secret_leak_prompts, "secret_leak_hits": secret_leak_hits,
+        "secret_leak_labels": sorted(secret_leak_labels),
         "rage_top": rage_hits.most_common(6),
         "user_says_you_right": user_you_right,
         "ai_says_you_right": sum(s["ai_you_right"] for s in sessions),
@@ -473,7 +534,7 @@ def main():
     human_prod = sum(1 for s in human if productive(s))
     landing = 100 * (1 - human_prod / max(1, len(human)))
 
-    rage_eff = rage + interrupts + rejects * 0.5
+    rage_eff = rage + profanity_total * 2.0 + interrupts + rejects * 0.5
     temper = 100 * (rage_eff + 1) / (rage_eff + polite + 2)
 
     night_w = (len(night) + 0.5 * len(late)) / max(1, len(prompts))
@@ -487,19 +548,38 @@ def main():
     env_share = behavior["env_cmds"] / max(1, behavior["bash_cmds"])
     focus = 100 * (0.6 * (1 - top_share) + 0.3 * min(1, new_per_week / 3) + 0.1 * min(1, env_share / 0.2))
 
-    scores = {"landing": landing, "temper": temper, "clock": clock, "focus": focus}
+    images_pasted = sum(s.get("images", 0) for s in sessions)
+    short_cnt = sum(1 for p in prompts if len(norm(p["text"])) <= 12)
+    long_thought_cnt = sum(1 for p in prompts if not p.get("pastes") and len(p["text"].strip()) >= 80)
+    short_share = short_cnt / max(1, len(prompts))
+    paste_or_img_share = (behavior["prompts_with_paste"] + min(len(prompts), images_pasted)) / max(1, len(prompts))
+    tools_per_prompt = behavior["tool_calls"] / max(1, len(prompts))
+    delegate_ratio = min(1.0, tools_per_prompt / 8.0)
+    long_thought_share = long_thought_cnt / max(1, len(prompts))
+    agency = min(100, max(0, round(100 * (
+        0.38 * min(1.0, short_share / 0.45)
+        + 0.27 * min(1.0, paste_or_img_share / 0.35)
+        + 0.20 * delegate_ratio
+        + 0.15 * (1.0 - min(1.0, long_thought_share / 0.35))
+    ))))
+
+    scores = {"landing": landing, "temper": temper, "clock": clock, "focus": focus, "agency": agency}
     evidence = {
         "landing": {"human_sessions": len(human), "sessions_that_changed_files": human_prod,
                     "commits": sum((p["git"] or {}).get("commits", 0) for p in real),
                     "lines_added": sum((p["git"] or {}).get("lines_added", 0) for p in real),
                     "ai_coauthored_commits": sum((p["git"] or {}).get("ai_coauthored_commits", 0) for p in real)},
-        "temper": {"rage_words": rage, "polite_words": polite, "interrupts": interrupts, "tool_rejects": rejects,
+        "temper": {"rage_words": rage, "profanity_words": profanity_total, "polite_words": polite,
+                   "interrupts": interrupts, "tool_rejects": rejects,
                    "ai_apologies": behavior["ai_apologies"], "rage_top": behavior["rage_top"]},
         "clock": {"night_00_05": len(night), "late_22_24": len(late), "prompts": len(prompts),
                   "latest": behavior["latest_prompt"]},
         "focus": {"projects": len(real), "top_project": human_prompts_by_proj.most_common(1),
                   "top_project_share": round(top_share, 3), "new_projects_per_week": round(new_per_week, 1),
                   "env_cmd_share": round(env_share, 3)},
+        "agency": {"short_prompts": short_cnt, "prompts": len(prompts), "short_share": round(short_share, 3),
+                   "paste_prompts": behavior["prompts_with_paste"], "images_pasted": images_pasted,
+                   "tools_per_prompt": round(tools_per_prompt, 1)},
     }
     letters, axes_out = "", []
     for ax in axes_cfg["axes"]:
@@ -553,6 +633,9 @@ def main():
     ))
 
     surprises_out = mine_surprises(sessions, prompts, projects, redact, polite_words, now)
+    candidates = weird_requests(sessions, args.year, redact, weird_cfg, compiled_secrets)
+    if candidates and candidates[0]["score"] >= weird_cfg["auto_score"]:
+        surprises_out["weird"] = candidates[0]
     model_roasts = load("model_roasts.json")
     favorites = _build_favorites(hard, surprises_out, model_roasts)
 
@@ -568,8 +651,9 @@ def main():
         "hard": hard,
         "behavior": behavior,
         "projects": projects,
-        "ai_bti": {"type": letters, "axes": axes_out, "trauma_index": trauma_index},
+        "persona": {"type": letters, "axes": axes_out, "trauma_index": trauma_index},
         "moment_candidates": moments,
+        "weird_candidates": candidates,
         "surprises": surprises_out,
         "favorites": favorites,
         "habits": habits.mine(sessions, redact, load("habits.json"), axes_cfg),
@@ -585,18 +669,35 @@ def main():
             "prompts": round(len(prompts) * annual_factor),
         } if span_days < 300 else None,
     }
-    stats["ai_bti"]["favorite_agent"] = (favorites.get("favorite_agent") or {}).get("name")
-    stats["ai_bti"]["favorite_model"] = (favorites.get("favorite_model") or {}).get("model")
-    stats["ai_bti"]["badges"] = habits.compute_badges(stats)
-    hidden_cfg = load("hidden_personas.json")
-    hidden_hits = _compute_hidden_personas(stats, hidden_cfg)
-    stats["ai_bti"]["hidden_personas"] = hidden_hits
-    stats["ai_bti"]["hidden_persona"] = hidden_hits[0] if hidden_hits else None
+    stats["persona"]["favorite_agent"] = (favorites.get("favorite_agent") or {}).get("name")
+    stats["persona"]["favorite_model"] = (favorites.get("favorite_model") or {}).get("model")
+    stats["persona"]["badges"] = habits.compute_badges(stats)
+    personas_cfg = load("personas.json")
+    chosen, is_hidden, overridden_from, regular_match, hidden_hits = _resolve_persona(scores, stats, personas_cfg)
+    stats["persona"].update({
+        "type": chosen["code"],
+        "axes_letters": letters,
+        "id": chosen["id"],
+        "code": chosen["code"],
+        "pillars": chosen["pillars"],
+        "name": chosen["name"],
+        "quote": chosen["quote"],
+        "verdict": chosen["verdict"],
+        "ai_review": chosen["ai_review"],
+        "partner": chosen["partner"],
+        "image": chosen["image"],
+        "reason": chosen["reason"],
+        "is_hidden": is_hidden,
+        "overridden_from": overridden_from,
+        "regular_persona": regular_match,
+        "hidden_personas": hidden_hits,
+        "hidden_persona": hidden_hits[0] if hidden_hits else None,
+    })
     stats["world_rank"] = habits.world_rank(stats, load("benchmarks.json"))
     stats["highlights"] = habits.rank(stats)
     path = os.path.join(args.out, "stats.json")
     json.dump(stats, open(path, "w"), ensure_ascii=False, indent=1, default=str)
-    print(f"wrote {path}  AI-BTI={letters}  " + "  ".join(f"{a['name']}:{a['score_toward_second_pole']}" for a in axes_out))
+    print(f"wrote {path}  AI-BTI={chosen['code']} ({chosen['name']})  " + "  ".join(f"{a['name']}:{a['score_toward_second_pole']}" for a in axes_out))
     print("top surprises: " + "  ".join(f"{h['kind']}:{h['score']}" for h in stats["highlights"][:10]))
 
 
@@ -717,108 +818,219 @@ def _build_favorites(hard, surprises_out, roasts):
     return {"favorite_model": fav_model, "favorite_agent": fav_agent, "top_models": top_models}
 
 
-def _compute_hidden_personas(stats, hidden_cfg):
-    """Evaluate 12 hidden concurrent personas in priority order from real AI usage signals."""
-    by_id = {p["id"]: p for p in (hidden_cfg or {}).get("personas", [])}
+def _regular_reason(pid, scores, stats):
+    """Build one concrete data-backed sentence explaining why a regular persona matched."""
+    B = stats.get("behavior") or {}
+    HB = stats.get("habits") or {}
+    X = stats.get("surprises") or {}
+    cov = stats.get("coverage") or {}
+    prompts_total = max(1, B.get("prompts", 0))
+    if pid == "stfu":
+        return f"打断 AI {B.get('interrupts', 0)} 次，拒绝工具 {B.get('tool_rejects', 0)} 次"
+    if pid == "pua-r":
+        return f"发出 {B.get('rage_words_total', 0)} 次质疑挑刺，训得 AI 道歉 {B.get('ai_apologies', 0)} 次"
+    if pid == "mad-x":
+        md = B.get("meltdown_day") or {}
+        return f"最破防那天情绪分飙到 {md.get('score', 0)}，凌晨 0–5 点发了 {B.get('night_prompts_00_05', 0)} 句"
+    if pid == "npc-0":
+        hf = HB.get("handsfree") or {}
+        if hf.get("minutes"):
+            return f"一句“{hf.get('text', '')[:8]}”让 AI 连干 {hf['minutes']} 分钟"
+        return f"极简短指令与挂机甩手度高达 {round(scores.get('agency', 0))}%"
+    if pid == "niu-m":
+        return f"甩手度仅 {round(scores.get('agency', 0))}%，大量亲自写长文替 AI 擦屁股"
+    if pid == "copy":
+        paste_pct = round(B.get("prompts_with_paste", 0) / prompts_total * 100)
+        return f"{paste_pct}% 的对话在直接粘贴搬运代码，专攻实用缝合"
+    if pid == "simp":
+        return f"全年对矩阵乘法说了 {B.get('polite_words_total', 0)} 次客气话"
+    if pid == "mama":
+        ch = (HB.get("cheer") or {}).get("count", 0)
+        return f"温和夸赞 {B.get('polite_words_total', 0)} 次、欢呼 {ch} 次，还真把代码跑通了"
+    if pid == "ntr-r":
+        ags = [a for a in (X.get("agents") or []) if a.get("sessions", 0) >= 1]
+        return f"同时周旋于 {len(ags)} 个 AI Agent 之间反复横向比稿"
+    if pid == "ppt-r":
+        return f"嘴炮度 {round(scores.get('landing', 0))}%，聊出宏伟蓝图但仓库几乎零落地"
+    if pid == "dig-r":
+        return f"累计开了 {B.get('projects_opened', 0)} 个坑，挖坑填坑比高达 {B.get('dig_fill_ratio', 1):g}:1"
+    if pid == "coma":
+        span = max(1, cov.get("span_days", 1))
+        return f"{span} 天跨度里仅活跃 {cov.get('active_days', 0)} 天，遇错就先躺平"
+    if pid == "gods":
+        return f"熬夜指数 {round(scores.get('clock', 0))}%，凌晨 0–5 点贡献了 {B.get('night_prompts_00_05', 0)} 句"
+    if pid == "time":
+        return f"熬夜指数仅 {round(scores.get('clock', 0))}%，暴躁词仅 {B.get('rage_words_total', 0)} 次，作息极度阳间"
+    if pid == "sssi":
+        build_pct = round(100 - scores.get("landing", 0))
+        focus_pct = round(100 - scores.get("focus", 0))
+        return f"对话实干率 {build_pct}%，主力项目专注度 {focus_pct}%，情绪零破防"
+    return ""
+
+
+def _resolve_persona(scores, stats, personas_cfg):
+    """Match the best regular 5-axis persona, then evaluate 8 hidden override branches in priority order."""
+    all_personas = (personas_cfg or {}).get("personas", [])
+    regular_pool = [p for p in all_personas if p.get("tier") == "regular"]
+    hidden_pool = sorted([p for p in all_personas if p.get("tier") == "hidden"], key=lambda p: p.get("priority", 99))
+    by_id = {p["id"]: p for p in all_personas}
+
     H = stats.get("hard") or {}
     B = stats.get("behavior") or {}
     HB = stats.get("habits") or {}
     X = stats.get("surprises") or {}
+    cov = stats.get("coverage") or {}
     cb = stats.get("claude_ban") or {}
     mb = stats.get("mail_billing") or {}
+    prompts_total = max(1, B.get("prompts", 0))
+    paste_share = B.get("prompts_with_paste", 0) / prompts_total
+    active_agents = len([a for a in (X.get("agents") or []) if a.get("sessions", 0) >= 3])
+    total_agents = len([a for a in (X.get("agents") or []) if a.get("sessions", 0) >= 1])
+    active_ratio = (cov.get("active_days") or 0) / max(1, cov.get("span_days") or 1)
+    md_score = (B.get("meltdown_day") or {}).get("score") or 0
+    hf_min = (HB.get("handsfree") or {}).get("minutes") or 0
+    boss_share = (HB.get("boss") or {}).get("order_share") or 0
+    cheer_cnt = (HB.get("cheer") or {}).get("count") or 0
+    int_rate = B.get("interrupts", 0) / prompts_total
 
-    hits = []
+    def bonus_for(pid):
+        if pid == "stfu" and (B.get("interrupts", 0) >= 10 or int_rate >= 0.08):
+            return -22
+        if pid == "pua-r" and B.get("rage_words_total", 0) >= 15 and B.get("ai_apologies", 0) >= 3 and B.get("profanity_words_total", 0) < 6:
+            return -16
+        if pid == "mad-x" and md_score >= 15 and scores.get("clock", 0) >= 60:
+            return -20
+        if pid == "npc-0" and (hf_min >= 35 or boss_share >= 0.65):
+            return -20
+        if pid == "niu-m" and scores.get("agency", 50) <= 28 and scores.get("landing", 50) <= 35:
+            return -18
+        if pid == "copy" and 0.15 <= paste_share < 0.35:
+            return -18
+        if pid == "simp" and B.get("polite_words_total", 0) >= 30 and scores.get("landing", 50) >= 50:
+            return -18
+        if pid == "mama" and (B.get("polite_words_total", 0) >= 25 or cheer_cnt >= 3) and scores.get("landing", 50) < 50 and scores.get("temper", 50) <= 28:
+            return -20
+        if pid == "ntr-r":
+            if active_agents >= 3:
+                return -26
+            if total_agents < 2:
+                return 35
+        if pid == "ppt-r" and scores.get("landing", 0) >= 75 and scores.get("focus", 50) <= 40:
+            return -18
+        if pid == "dig-r" and B.get("projects_opened", 0) >= 6 and B.get("dig_fill_ratio", 1) >= 3:
+            return -20
+        if pid == "coma" and active_ratio < 0.25 and scores.get("landing", 0) >= 60:
+            return -18
+        if pid == "gods" and scores.get("clock", 0) >= 75 and scores.get("temper", 50) < 65:
+            return -18
+        if pid == "time" and scores.get("clock", 50) <= 15 and B.get("rage_words_total", 0) <= 5:
+            return -20
+        if pid == "sssi" and scores.get("landing", 50) <= 25 and scores.get("focus", 50) <= 30 and scores.get("clock", 50) <= 35 and scores.get("temper", 50) <= 45:
+            return -22
+        return 0
 
-    def add(pid, reason):
+    def rank_regular(p):
+        tgt = p.get("target") or {}
+        dist = math.sqrt(sum((scores.get(k, 50) - tgt.get(k, 50)) ** 2 for k in ("landing", "temper", "clock", "focus", "agency")))
+        return dist + bonus_for(p["id"])
+
+    best_reg = min(regular_pool, key=rank_regular)
+    regular_match = {
+        "id": best_reg["id"],
+        "code": best_reg["code"],
+        "pillars": best_reg["pillars"],
+        "name": best_reg["name"],
+        "quote": best_reg["quote"],
+        "verdict": best_reg["verdict"],
+        "ai_review": best_reg.get("ai_review", ""),
+        "partner": best_reg.get("partner", ""),
+        "image": best_reg["image"],
+        "reason": _regular_reason(best_reg["id"], scores, stats),
+    }
+
+    # Evaluate 8 hidden override branches in priority order
+    hidden_hits = []
+
+    def add_hidden(pid, reason):
         p = by_id.get(pid)
         if p:
-            hits.append({
+            hidden_hits.append({
                 "id": p["id"],
                 "code": p["code"],
+                "pillars": p["pillars"],
                 "name": p["name"],
-                "image": p["image"],
+                "quote": p["quote"],
                 "verdict": p["verdict"],
+                "ai_review": p.get("ai_review", ""),
+                "partner": p.get("partner", ""),
+                "image": p["image"],
                 "reason": reason,
             })
 
-    # 1. BANNED: Claude confirmed ban >= 1
+    # 1. ATM-S: Claude confirmed ban >= 1
     if cb.get("ban_count", 0) >= 1:
-        add("banned", f"被 Claude 实锤封号 {cb['ban_count']} 次")
+        add_hidden("atm-s", f"被 Claude 实锤封号 {cb['ban_count']} 次")
 
-    # 2. PAYER: real mail spend >= $500 or paid vendors >= 5
+    # 2. NUDE: secret/credential plaintext pasted >= 3 prompts
+    sec_prompts = B.get("secret_leak_prompts", 0)
+    sec_labels = B.get("secret_leak_labels") or ["敏感凭证"]
+    if sec_prompts >= 3:
+        add_hidden("nude", f"在 {sec_prompts} 条对话里直接裸贴了 {'/'.join(sec_labels[:2])}（已本机打码）")
+
+    # 3. CNMD: real profanity >= 6 or (>= 3 and >= 4% of prompts)
+    prof_total = B.get("profanity_words_total", 0)
+    if prof_total >= 6 or (prof_total >= 3 and prof_total / prompts_total >= 0.04):
+        add_hidden("cnmd", f"全年对 AI 直接口吐芬芳 {prof_total} 次")
+
+    # 4. PAY-R: real mail spend >= $500 or paid vendors >= 5
     net_usd = mb.get("net_spent_usd") or 0
     paid_v = mb.get("paid_vendor_count") or 0
     if net_usd >= 500 or paid_v >= 5:
         if net_usd > 0 and paid_v > 0:
-            add("payer", f"真金白银花掉 ${net_usd:,.0f}，喂过 {paid_v} 家 AI 厂商")
+            add_hidden("pay-r", f"真金白银花掉 ${net_usd:,.0f}，喂过 {paid_v} 家 AI 厂商")
         else:
-            add("payer", f"付费订阅覆盖 {paid_v} 家 AI 厂商")
+            add_hidden("pay-r", f"付费订阅覆盖 {paid_v} 家 AI 厂商")
 
-    # 3. GHOST: left AI on read >= 14 days
+    # 5. SCUM: left AI on read >= 14 days & (opened >= 4 or >= 21 days)
     lor = HB.get("left_on_read") or {}
-    if (lor.get("days") or 0) >= 14:
-        add("ghost", f"把 AI 晾在对话框 {lor['days']:g} 天才回")
+    lor_days = lor.get("days") or 0
+    if lor_days >= 14 and (B.get("projects_opened", 0) >= 4 or lor_days >= 21):
+        add_hidden("scum", f"把追问你的 AI 晾在原地 {lor_days:g} 天，转头开了 {B.get('projects_opened', 0)} 个坑")
 
-    # 4. AFK: handsfree >= 60 min or boss order_share >= 0.8
-    hf = HB.get("handsfree") or {}
-    boss = HB.get("boss") or {}
-    if (hf.get("minutes") or 0) >= 60:
-        add("afk", f"一句“{hf.get('text', '')[:8]}”让 AI 埋头干了 {hf['minutes']} 分钟")
-    elif (boss.get("order_share") or 0) >= 0.8:
-        add("afk", f"{round(boss['order_share'] * 100)}% 的话全是在给 AI 派活")
-
-    # 5. RAGE: rage_words >= 50 and interrupts >= 20, or meltdown score >= 25
-    md_score = (B.get("meltdown_day") or {}).get("score") or 0
-    if (B.get("rage_words_total", 0) >= 50 and B.get("interrupts", 0) >= 20) or md_score >= 25:
-        add("rage", f"全年暴躁词 {B.get('rage_words_total', 0)} 次、打断 AI {B.get('interrupts', 0)} 次")
-
-    # 6. NO-THX: 0 thanks & AI said "you're right" >= 5
+    # 6. 0-THX: 0 thanks & AI said "you're right" >= 5 & prompts >= 25
     soft = X.get("soft_side") or {}
-    thanks = soft.get("thanks", 0)
+    thanks = soft.get("thanks_messages", 0)
     ai_yr = B.get("ai_says_you_right", 0)
-    if thanks == 0 and ai_yr >= 5:
-        add("no-thx", f"AI 夸了你 {ai_yr} 次“你说得对”，你回过 0 次谢谢")
+    if thanks == 0 and ai_yr >= 5 and B.get("prompts", 0) >= 25:
+        add_hidden("0-thx", f"AI 舔了你 {ai_yr} 次“你说得对”，你全年说了 0 次谢谢")
 
-    # 7. LOOP: cache_read >= 95% and (nag >= 8 or loop >= 4)
+    # 7. BABY: error_feeder >= 15 images or paste ratio >= 35% (>= 15 prompts)
+    ef = HB.get("error_feeder") or {}
+    if (ef.get("images") or 0) >= 15:
+        add_hidden("baby", f"直接扔给 AI {ef['images']} 张报错/截图")
+    elif paste_share >= 0.35 and B.get("prompts_with_paste", 0) >= 15:
+        add_hidden("baby", f"{round(paste_share * 100)}% 的发言都在直接粘贴报错")
+
+    # 8. LOOP: cache_read >= 95% and (nag >= 8 or loop >= 4)
     nag_cnt = (B.get("nag") or {}).get("count") or 0
     loop_cnt = (X.get("loop") or {}).get("count") or 0
     if (H.get("cache_read_share") or 0) >= 0.95 and (nag_cnt >= 8 or loop_cnt >= 4):
-        add("loop", f"{round(H['cache_read_share'] * 100)}% 算力在重读代码，重复催促 {max(nag_cnt, loop_cnt)} 次")
+        add_hidden("loop", f"{round(H['cache_read_share'] * 100)}% 算力在重读代码，重复催促 {max(nag_cnt, loop_cnt)} 次")
 
-    # 8. 3AM: night_session_share >= 25% & night prompts >= 15, or short_sleep < 5h
-    ss = X.get("short_sleep") or {}
-    if (B.get("night_session_share", 0) >= 0.25 and B.get("night_prompts_00_05", 0) >= 15) or (ss.get("gap_hours") and ss["gap_hours"] < 5):
-        if B.get("night_prompts_00_05", 0) >= 15:
-            add("3am", f"凌晨 0–5 点发了 {B['night_prompts_00_05']} 句指令")
-        else:
-            add("3am", f"深夜停下后仅隔 {ss['gap_hours']:g} 小时又爬起来找 AI")
+    # Keep priority ordering consistent even if built from helper
+    prio = {p["id"]: i for i, p in enumerate(hidden_pool)}
+    hidden_hits.sort(key=lambda h: prio.get(h["id"], 99))
 
-    # 9. WIP-99: opened >= 10 and dig_fill_ratio >= 5
-    if B.get("projects_opened", 0) >= 10 and B.get("dig_fill_ratio", 0) >= 5:
-        add("wip-99", f"开了 {B['projects_opened']} 个坑，挖坑填坑比高达 {B['dig_fill_ratio']:g}:1")
+    if hidden_hits:
+        chosen = hidden_hits[0]
+        is_hidden = True
+        overridden_from = {"id": regular_match["id"], "code": regular_match["code"], "name": regular_match["name"]}
+    else:
+        chosen = regular_match
+        is_hidden = False
+        overridden_from = None
 
-    # 10. CTRL-V: error_feeder >= 15 images or paste ratio >= 35%
-    ef = HB.get("error_feeder") or {}
-    prompts_total = max(1, B.get("prompts", 0))
-    paste_share = B.get("prompts_with_paste", 0) / prompts_total
-    if (ef.get("images") or 0) >= 15:
-        add("ctrl-v", f"直接扔给 AI {ef['images']} 张报错/截图")
-    elif paste_share >= 0.35 and B.get("prompts_with_paste", 0) >= 15:
-        add("ctrl-v", f"{round(paste_share * 100)}% 的发言都在直接粘贴报错")
-
-    # 11. PLEASE: polite >= 80 and >= 4x rage
-    if B.get("polite_words_total", 0) >= 80 and B.get("polite_words_total", 0) >= max(1, B.get("rage_words_total", 0)) * 4:
-        add("please", f"礼貌词高达 {B['polite_words_total']} 次，堪称赛博最客气人类")
-
-    # 12. NO-OFF: holidays >= 2 or longest_sitting >= 5h
-    hols = X.get("holidays") or []
-    ls = X.get("longest_sitting") or {}
-    if len(hols) >= 2:
-        add("no-off", f"{len(hols)} 个节假日还在终端里和 AI 并肩作战")
-    elif (ls.get("hours") or 0) >= 5:
-        add("no-off", f"一口气在对话框里连肝 {ls['hours']:g} 小时没挪窝")
-
-    return hits
+    return chosen, is_hidden, overridden_from, regular_match, hidden_hits
 
 
 if __name__ == "__main__":

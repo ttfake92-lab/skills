@@ -670,6 +670,23 @@ def collect_claude_local_signals(sessions, cc_signals):
     }
 
 
+def read_sessions(since=None, prompts_only=False):
+    """Read transcripts without collecting separate account or project data or writing any files."""
+    sessions, per_source = [], {}
+    cc_signals = {}
+    for name, fn in ADAPTERS.items():
+        if prompts_only and name == "antigravity":  # no user messages in this adapter
+            continue
+        if name == "claude-code":
+            got, cc_signals = fn()
+        else:
+            got = fn()
+        got = [s for s in got if s["end"] and (since is None or s["end"] >= since)]
+        per_source[name] = len(got)
+        sessions.extend(got)
+    return sessions, per_source, cc_signals
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "out"))
@@ -678,17 +695,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
 
     since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc) if args.since else None
-    sessions, per_source = [], {}
-    cc_signals = {}
-    for name, fn in ADAPTERS.items():
-        if name == "claude-code":
-            got, cc_signals = fn()
-        else:
-            got = fn()
-        got = [s for s in got if s["end"] and (since is None or s["end"] >= since)]
-        per_source[name] = len(got)
-        sessions.extend(got)
-
+    sessions, per_source, cc_signals = read_sessions(since)
     claude_local_signals = collect_claude_local_signals(sessions, cc_signals)
 
     for s in sessions:

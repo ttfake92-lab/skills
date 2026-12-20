@@ -23,6 +23,49 @@ def _norm(t):
     return re.sub(r"[\s。！!？?，,~～…\.]+$", "", t.strip().lower())
 
 
+def weird_requests(sessions, year, redact, cfg, secret_patterns):
+    """Rank short requests. Leave room for the agent to spot jokes outside the rule list."""
+    request, exclude, cues = (re.compile(cfg[k], re.I) for k in ("request", "exclude", "cues"))
+    unique = {}
+    for s in sessions:
+        if s.get("subagent") or s.get("automated"):
+            continue
+        for p in s["prompts"]:
+            # Sessions can cross New Year. A missing timestamp falls back to session start elsewhere.
+            if not p.get("ts") or p.get("pastes"):
+                continue
+            ts = p["ts"]
+            dt = (datetime.fromisoformat(ts) if isinstance(ts, str) else ts).astimezone()
+            text = p["text"].strip()
+            if dt.year != year or not cfg["min_chars"] <= len(text) <= cfg["max_chars"] or exclude.search(text):
+                continue
+            if not request.search(text) or redact(text, cfg["max_chars"]) != text:
+                continue
+            if any(rx.search(text) for _, rx in secret_patterns):
+                continue
+            key = _norm(text)
+            if key not in unique or dt < unique[key][0]:
+                unique[key] = (dt, text)
+
+    # Rare word pairs help surface one-off requests, but rarity alone never triggers a page.
+    def terms(text):
+        return set(re.findall(r"(?=([一-鿿]{2}|\b[a-z]{3,}\b))", text))
+
+    freq = Counter(term for key in unique for term in terms(key))
+    ranked = []
+    for key, (dt, text) in unique.items():
+        words = terms(key)
+        rarity = sum(1 / freq[w] for w in words) / max(1, len(words))
+        rule = max((r for r in cfg["rules"] if all(re.search(rx, key, re.I) for rx in r["all"])),
+                   key=lambda r: r["score"], default=None)
+        score = rule["score"] if rule else round(30 * rarity) + (40 if cues.search(key) else 0)
+        ranked.append({"date": dt.strftime("%Y-%m-%d"), "time": dt.strftime("%H:%M"),
+                       "text": text, "score": score,
+                       "note": rule["note"] if rule else "当时敲下这句话，你自己笑了吗？"})
+    ranked.sort(key=lambda q: (-q["score"], q["date"], q["time"], q["text"]))
+    return ranked[:cfg["max_candidates"]]
+
+
 def mine(sessions, prompts, projects, redact, polite_words, now):
     out = {}
     # every prompt with its session, in time order

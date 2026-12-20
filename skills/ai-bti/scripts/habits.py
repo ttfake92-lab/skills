@@ -682,6 +682,8 @@ def rank(stats):
         elif "claude-code" in (stats.get("coverage", {}).get("sources") or {}) or \
              any(v.get("id") == "anthropic" for v in (stats.get("mail_billing") or {}).get("by_vendor", [])):
             sc["claude_ban"] = 68
+    if X.get("weird"):
+        sc["weird"] = X["weird"]["score"]
     if X.get("short_sleep"):
         sc["sleep"] = _clip(80 - 4 * X["short_sleep"]["gap_hours"])
     if X.get("loop") and X["loop"]["count"] >= 3:

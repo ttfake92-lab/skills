@@ -1,21 +1,21 @@
 {
- "_note": "AI-BTI axis definitions. score = 0..100 toward the SECOND pole; >= cut picks the second letter. Cuts are first-guess calibrations from one prototype machine: retune once more users run it. Each pole: letter, English word (what the letter stands for), title, gloss (2-4 字 plain meaning shown on the chart).",
+ "_note": "AI-BTI 5-axis definitions, profanity list, and local-only secret leak patterns. score = 0..100 toward the SECOND pole; >= cut picks the second letter.",
  "axes": [
   {
    "key": "landing",
-   "name": "落地度",
+   "name": "动手度",
    "poles": [
     {
      "letter": "B",
-     "title": "键盘帕鲁",
-     "word": "Builder",
-     "gloss": "真动手"
+     "title": "实干派",
+     "word": "Build",
+     "gloss": "真改代码"
     },
     {
-     "letter": "D",
-     "title": "空气架构师",
-     "word": "Dreamer",
-     "gloss": "光画饼"
+     "letter": "T",
+     "title": "嘴炮派",
+     "word": "Talk",
+     "gloss": "光聊不写"
     }
    ],
    "metric": "share of human-driven sessions that changed nothing (no file writes, no commits)",
@@ -27,35 +27,35 @@
    "poles": [
     {
      "letter": "P",
-     "title": "赛博磕头精",
+     "title": "活菩萨",
      "word": "Polite",
      "gloss": "客客气气"
     },
     {
      "letter": "R",
-     "title": "冷血监工",
-     "word": "Rude",
-     "gloss": "张嘴就骂"
+     "title": "祖安爹",
+     "word": "Rage",
+     "gloss": "暴躁压榨"
     }
    ],
-   "metric": "rage / (rage + polite) over prompts, plus interrupts and rejections as rage, Laplace-smoothed",
+   "metric": "weighted rage (rage + 2*profanity + interrupts + 0.5*rejects) vs polite words over prompts, Laplace-smoothed",
    "cut": 50
   },
   {
    "key": "clock",
-   "name": "作息表",
+   "name": "生物钟",
    "poles": [
     {
-     "letter": "S",
-     "title": "阳间碳基人",
-     "word": "Sunny",
-     "gloss": "白天干活"
+     "letter": "D",
+     "title": "阳间人",
+     "word": "Day",
+     "gloss": "白天开工"
     },
     {
-     "letter": "M",
-     "title": "阴间夜游神",
-     "word": "Midnight",
-     "gloss": "半夜上头"
+     "letter": "N",
+     "title": "阴间魂",
+     "word": "Night",
+     "gloss": "凌晨修仙"
     }
    ],
    "metric": "weighted share of prompts sent 00-05 (x1.0) and 22-24 (x0.5), scaled so 25% night = 100",
@@ -63,23 +63,43 @@
   },
   {
    "key": "focus",
-   "name": "专注度",
+   "name": "专一度",
    "poles": [
     {
      "letter": "F",
-     "title": "死磕撞墙狂",
-     "word": "Focused",
+     "title": "死心眼",
+     "word": "Focus",
      "gloss": "死磕一个"
     },
     {
      "letter": "W",
-     "title": "赛博挖坑王",
-     "word": "Wanderer",
+     "title": "大浪人",
+     "word": "Wander",
      "gloss": "到处挖坑"
     }
    ],
    "metric": "1 - share of prompts in the top project, blended with new-projects-per-week and env-fiddling share",
    "cut": 45
+  },
+  {
+   "key": "agency",
+   "name": "甩手度",
+   "poles": [
+    {
+     "letter": "H",
+     "title": "纯手搓",
+     "word": "Hands-on",
+     "gloss": "亲自长文"
+    },
+    {
+     "letter": "A",
+     "title": "甩手党",
+     "word": "Auto",
+     "gloss": "全丢给AI"
+    }
+   ],
+   "metric": "short-prompt share + paste/screenshot share + tools per prompt + inverse of long-thought prompt share",
+   "cut": 50
   }
  ],
  "rage_words": [
@@ -111,6 +131,68 @@
   "!!",
   "wtf",
   "wrong"
+ ],
+ "profanity_words": [
+  "傻逼",
+  "傻b",
+  "煞笔",
+  "沙比",
+  "脑瘫",
+  "弱智",
+  "智障",
+  "蠢货",
+  "狗屎",
+  "构石",
+  "他妈",
+  "妈的",
+  "去死",
+  "滚蛋",
+  "滚吧",
+  "草泥马",
+  "操你",
+  "日了狗",
+  "废物模型",
+  "垃圾ai",
+  "垃圾模型",
+  "fuck",
+  "fucking",
+  "shit",
+  "bullshit",
+  "idiot",
+  "dumbass",
+  "moron",
+  "wtf",
+  "stfu"
+ ],
+ "secret_patterns": [
+  {
+   "label": "API Key",
+   "pattern": "\\bsk-[A-Za-z0-9_-]{16,}\\b"
+  },
+  {
+   "label": "GitHub Token",
+   "pattern": "\\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\\b"
+  },
+  {
+   "label": "AWS Key",
+   "pattern": "\\bAKIA[0-9A-Z]{16}\\b"
+  },
+  {
+   "label": "Google Key",
+   "pattern": "\\bAIza[0-9A-Za-z_-]{30,}\\b"
+  },
+  {
+   "label": "私钥文件",
+   "pattern": "-----BEGIN (?:RSA |OPENSSH |EC |PRIVATE )?KEY-----"
+  },
+  {
+   "label": "明文密码/密钥配置",
+   "pattern": "(?i)\\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|password|passwd|db_pass|jwt_secret)\\s*[:=]\\s*['\"]?[A-Za-z0-9/_+.-]{8,}"
+  },
+  {
+   "label": "Bearer Token",
+   "pattern": "\\bBearer\\s+eyJ[A-Za-z0-9_-]{15,}"
+  }
  ],
  "polite_words": [
   "请",

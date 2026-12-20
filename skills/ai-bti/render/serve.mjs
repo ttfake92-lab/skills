@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Open the interactive AI-BTI report locally. The page has export buttons (images / video) at the end.
+// Open the interactive annual AI report locally. The page has export buttons (images / video) at the end.
 //
 //   node render/serve.mjs [--out out] [--port 0] [--no-open]
 import { spawn } from "node:child_process";
@@ -11,7 +11,7 @@ const opt = (k, d) => { const i = argv.indexOf("--" + k); return i >= 0 && argv[
 const outDir = path.resolve(opt("out", path.join(HERE, "..", "out")));
 const server = await startServer({ outDir, port: +opt("port", 0) });
 const url = `http://127.0.0.1:${server.address().port}/`;
-console.log(`AI-BTI 报告已在本机打开：${url}\n（只监听 127.0.0.1，数据不出这台电脑。按 Ctrl+C 关闭。）`);
+console.log(`年度 AI 报告已在本机打开：${url}\n（只监听 127.0.0.1，数据不出这台电脑。按 Ctrl+C 关闭。）`);
 if (!argv.includes("--no-open")) {
   const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
   const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];

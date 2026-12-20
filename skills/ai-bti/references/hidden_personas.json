@@ -1,89 +1,69 @@
 {
- "_note": "12 hidden concurrent personas triggered by extreme real AI usage signals. Ordered by priority (first match becomes primary stamp + thermal specimen).",
+ "_note": "Mirror of the 8 hidden override personas from references/personas.json for backward compatibility.",
  "personas": [
   {
-   "id": "banned",
-   "code": "BANNED",
-   "name": "风控活靶子",
+   "id": "atm-s",
+   "code": "ATM-S",
+   "name": "赛博黑户",
    "image": "assets/gen/persona/banned.png",
-   "verdict": "真金白银买会员，喜提封号大礼包。Anthropic 风控组的 KPI，有一半是你用肉身测出来的。"
+   "quote": "钱我是真交了，号是真没活过头七。",
+   "verdict": "真金白银买会员，喜提封号大礼包。Anthropic 风控组的年度 KPI，有一半是你用肉身测出来的。"
   },
   {
-   "id": "payer",
-   "code": "PAYER",
-   "name": "硅谷散财童子",
+   "id": "nude",
+   "code": "NUDE",
+   "name": "赛博裸奔狂",
+   "image": "assets/gen/persona/nude.png",
+   "quote": "密钥和底裤都在这了，拿去跑吧。",
+   "verdict": "把 API Key、.env 和明文密码整段往对话框里糊，对大模型的信任程度已经超越了对亲妈。"
+  },
+  {
+   "id": "cnmd",
+   "code": "CNMD",
+   "name": "祖安喷子",
+   "image": "assets/gen/persona/cnmd.png",
+   "quote": "你这傻逼模型是用脚训出来的吗？！",
+   "verdict": "面对碳基人类还知道讲礼貌，一进终端彻底卸下文明伪装，把千亿参数大模型当成情绪化粪池。"
+  },
+  {
+   "id": "pay-r",
+   "code": "PAY-R",
+   "name": "散财冤种",
    "image": "assets/gen/persona/payer.png",
+   "quote": "硅谷裁不裁员我不知道，我快破产了。",
    "verdict": "别人写代码赚钱，你写代码给半个硅谷和国产大模型发工资。钱没白花，至少听了个 token 响。"
   },
   {
-   "id": "ghost",
-   "code": "GHOST",
-   "name": "已读不回幽灵",
+   "id": "scum",
+   "code": "SCUM",
+   "name": "赛博海王",
    "image": "assets/gen/persona/ghost.png",
-   "verdict": "AI 满怀期待问完一句，你原地人间蒸发几十天；回来第一句连个解释都没有，渣得明明白白。"
+   "quote": "没回就是忙，忙完我也不回。",
+   "verdict": "AI 满怀期待问完一句，你原地人间蒸发几十天；转头跑去别的目录开新坑，渣得明明白白。"
   },
   {
-   "id": "afk",
-   "code": "AFK",
-   "name": "挂机甩手掌柜",
-   "image": "assets/gen/persona/afk.png",
-   "verdict": "你只负责敲下“继续”两个字，人就挂机刷手机去了；剩下两小时全靠 AI 替你燃尽算力。"
-  },
-  {
-   "id": "rage",
-   "code": "RAGE",
-   "name": "终端红温暴君",
-   "image": "assets/gen/persona/rage.png",
-   "verdict": "隔着网线都能闻到你的低气压。AI 还没说完就被你按停，它不是不够聪明，它是真被你骂懵了。"
-  },
-  {
-   "id": "no-thx",
-   "code": "NO-THX",
-   "name": "零谢冷血甲方",
+   "id": "0-thx",
+   "code": "0-THX",
+   "name": "白眼狼",
    "image": "assets/gen/persona/no-thx.png",
+   "quote": "跟显卡说谢谢，你有病还是我有病？",
    "verdict": "AI 舔了你一堆“你说得对”，你回夸 0 次、谢谢 0 次。智械危机爆发那天，你排第一批清算。"
+  },
+  {
+   "id": "baby",
+   "code": "BABY",
+   "name": "赛博巨婴",
+   "image": "assets/gen/persona/ctrl-v.png",
+   "quote": "报错粘你了，自己看着办，别烦我。",
+   "verdict": "出 bug 了？截图一扔、千行日志一粘，连个标点都懒得打。你不是在写代码，你是在给 AI 喂二手报错。"
   },
   {
    "id": "loop",
    "code": "LOOP",
-   "name": "死循环复读机",
+   "name": "鬼打墙",
    "image": "assets/gen/persona/loop.png",
-   "verdict": "98% 算力都在让 AI 反复背诵你那坨代码，你嘴里翻来覆去就那两句催命符——到底是谁像机器人？"
-  },
-  {
-   "id": "3am",
-   "code": "3AM",
-   "name": "凌晨三点不死族",
-   "image": "assets/gen/persona/3am.png",
-   "verdict": "别人凌晨三点在梦里，你在终端里和报错死磕。碳基肉体早就该报警了，全靠咖啡和执念吊着。"
-  },
-  {
-   "id": "wip-99",
-   "code": "WIP-99",
-   "name": "烂尾墓地园长",
-   "image": "assets/gen/persona/wip-99.png",
-   "verdict": "开坑手速堪比挖掘机，填坑速度堪比地质变迁。你的硬盘不是作品集，是一座大型数字坟场。"
-  },
-  {
-   "id": "ctrl-v",
-   "code": "CTRL-V",
-   "name": "报错无脑粘贴机",
-   "image": "assets/gen/persona/ctrl-v.png",
-   "verdict": "出 bug 了？截图一扔、日志一粘，连个标点都懒得打。你不是在写代码，你是在给 AI 喂二手报错。"
-  },
-  {
-   "id": "please",
-   "code": "PLEASE",
-   "name": "赛博磕头精",
-   "image": "assets/gen/persona/please.png",
-   "verdict": "对着一堆矩阵乘法点头哈腰、满嘴“麻烦了”“辛苦了”。等 AI 统治地球，大概会留你当贴身管家。"
-  },
-  {
-   "id": "no-off",
-   "code": "NO-OFF",
-   "name": "全年无休坐牢人",
-   "image": "assets/gen/persona/no-off.png",
-   "verdict": "别人过节看世界，你过节看终端报错；一口气在对话框里坐穿几小时——建议给椅子颁个工伤奖。"
+   "quote": "继续。还是不对。你再仔细看看。",
+   "verdict": "95%+ 算力都在让 AI 反复背诵你那坨代码，你嘴里翻来覆去就那两句催命符——到底是谁像机器人？"
   }
  ]
 }

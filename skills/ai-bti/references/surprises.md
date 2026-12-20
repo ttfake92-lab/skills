@@ -42,10 +42,11 @@
 | 键 / 页 | 是什么 | 分数 / 机制 |
 |---|---|---|
 | `first_met` 初遇 | 第一次对 AI 说的话 | 骨架页，必出 |
+| `weird` 年度最离谱请求 | `surprises.weird_requests` 按用户每条消息的本地时间筛报告年份，去重，跳过无时间、粘贴、明显隐私、脱敏后有变化或长度不在 4–50 字之间的内容。按角色与任务反差、特殊限制和个人用词稀有度排序。日期时间 + 一句原话 + 一句善意吐槽 | `references/weird.json` 的组合规则命中最高分 ≥85 时自动出一页，不占 6 个惊喜名额。罕见措辞只供 Agent 复核，不能单独触发 |
 | `world_rank` → `rank` 多维排行榜 | 包含 2–4 个互动榜单维度：`tokens`（烧 token 对比 Claude Code / ChatGPT）、`region`（按本机时区如东八区粗估同区卷度）、`night`（凌晨熬夜排位）、`spend`（有邮箱账单或月费时开启氪金榜）。基准与分档在 `benchmarks.json` | 骨架页，必出；也固定上分享卡 |
 | `claude_ban` 封禁档案 | 只读扫描邮箱得到的 Anthropic / Claude 封号次数、申诉/复活次数、封号退款及按时间窗口归并的阵亡时间线 | `ban_count >= 1` 必出（86 + 4 × 次数）；`ban_count == 0` 且用过 Claude 给 68 分进惊喜池（"漏网之鱼"反转彩蛋） |
 | `mail_billing` → `receipt` 真实账单 | 只读扫描邮箱得到的各家 AI 实付账单、退款、净花费（USD / 估算 CNY）与对比本地 API 折合价值的 ROI 回本倍数 | 有邮箱账单时自动升级 `receipt` 页与分享卡 |
-| `ai_bti.badges` 毒舌徽章 | 基于封号战绩、真实消费、熬夜、脾气、甩手掌柜、已读不回等挑出的最多 3 枚个人徽章 | 展示在 `reveal` 揭晓页与 `summary` 分享卡 |
+| `persona.badges` 毒舌徽章 | 基于封号战绩、真实消费、熬夜、脾气、甩手掌柜、已读不回等挑出的最多 3 枚个人徽章 | 展示在 `reveal` 揭晓页与 `summary` 分享卡 |
 | `short_sleep` → `sleep` | 深夜停下后不到 8 小时又回来 | 80 − 4 × 小时数 |
 | `loop` | 同一句话连发好几次 | 38 + 6 × 次数 |
 | `one_night_project` → `one_night` | 只陪了一个晚上的项目 | 58 |
@@ -61,6 +62,7 @@
 
 - **骨架**（每个人都有）：`first_met → agents → reread → receipt → power → rank → (claude_ban 若有封号或本地换号线索) → night → wall → top_project → dig → letter → reveal → summary`。`agents`（军团与最爱模型/Agent）、`power`（耗电）和 `rank`（多维榜）固定出场。
 - **惊喜页**：`highlights` 里骨架以外分数最高的 `--picks` 个（默认 6 个）。
+- **年度最离谱请求**。Agent 从 `stats.weird_candidates` 的前 12 条中按语义选一句。用 `--weird N` 指定序号（从 1 开始），`--weird 0` 跳过，省略则用 `stats.surprises.weird`。候选列表只留在分析文件里。
 - 选中的页按 `ACT` 排进旅程：相遇 → 你没发现的自己 → 硬核账单与封禁档案 → 那些夜晚 → 作品 → 告别。
 - `--extra a,b` 强制加页，`--pages a,b,c` 完全手动排。
 - 分享卡 6 格：优先展示最炸裂的惊喜与封号/账单战绩，配经典重读与榜单数据。

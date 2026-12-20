@@ -1,4 +1,4 @@
-// AI-BTI local server + exporter. No npm dependencies (Node 22+). Binds to 127.0.0.1 only.
+// Annual AI report local server + exporter. No npm dependencies (Node 22+). Binds to 127.0.0.1 only.
 //
 //   GET  /                 the interactive report (render/story.html)
 //   GET  /data/...         out/story.json, out/visuals/*   (the user's own data, local only)
@@ -87,7 +87,7 @@ function findChrome() {
 }
 
 async function launch() {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "aibti-chrome-"));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "ai-report-chrome-"));
   const proc = spawn(findChrome(), ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--hide-scrollbars",
     "--no-first-run", "--no-default-browser-check", "--force-color-profile=srgb", "--font-render-hinting=none", "--autoplay-policy=no-user-gesture-required",
     "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
@@ -141,14 +141,14 @@ async function openPage(browser, pageUrl, width, height, dsf = 1) {
 }
 
 /* ---------------- export ---------------- */
-export async function exportReport({ outDir, mode, state = {}, baseUrl, fps = 30, bgm, onProgress = () => {}, frames }) {
+export async function exportReport({ outDir, mode, state = {}, baseUrl, fps = 30, bgm, speed = 1, onProgress = () => {}, frames }) {
   const story = JSON.parse(fs.readFileSync(path.join(outDir, "story.json"), "utf8"));
   const dir = path.join(outDir, "export");
   fs.mkdirSync(dir, { recursive: true });
   const browser = await launch();
   try {
     const page = await openPage(browser, `${baseUrl}/?export=1`, 540, 960, 2);
-    const info = await page.evaluate(`__load(${JSON.stringify(story)}, {base: "data/", state: ${JSON.stringify(state)}})`);
+    const info = await page.evaluate(`__load(${JSON.stringify(story)}, {base: "data/", state: ${JSON.stringify(state)}, speed: ${Number(speed) || 1}})`);
     const files = [];
     if (frames) {  // debugging: stills of the video timeline at given seconds
       for (const t of frames) {
@@ -160,28 +160,28 @@ export async function exportReport({ outDir, mode, state = {}, baseUrl, fps = 30
     }
     if (mode === "cards") {
       // pages from an earlier export may have different numbers; clear them so the folder holds one report
-      for (const f of fs.readdirSync(dir)) if (/^ai-bti-(\d\d-[\w-]+|share-card)\.png$/.test(f)) fs.rmSync(path.join(dir, f));
+      for (const f of fs.readdirSync(dir)) if (/^ai-(?:bti|annual-report)-(\d\d-[\w-]+|share-card)\.png$/.test(f)) fs.rmSync(path.join(dir, f));
       for (let i = 0; i < info.pages.length; i++) {
         const kind = await page.evaluate(`__still(${i})`);
-        const f = path.join(dir, `ai-bti-${String(i + 1).padStart(2, "0")}-${kind}.png`);
+        const f = path.join(dir, `ai-annual-report-${String(i + 1).padStart(2, "0")}-${kind}.png`);
         fs.writeFileSync(f, await page.shot("png")); files.push(f);
         if (kind === "summary") {  // the card alone, cut out of the last page
           const r = await page.evaluate("__cardRect()");
           if (r) {
-            const share = path.join(dir, "ai-bti-share-card.png");
+            const share = path.join(dir, "ai-annual-report-share-card.png");
             fs.writeFileSync(share, await page.shot("png", undefined, { x: Math.floor(r.x), y: Math.floor(r.y), width: Math.ceil(r.width), height: Math.ceil(r.height), scale: 1 }));
             files.push(share);
           }
         }
         onProgress((i + 1) / info.pages.length);
       }
-      const zip = path.join(dir, "ai-bti-images.zip");  // one download instead of twenty
+      const zip = path.join(dir, "ai-annual-report-images.zip");  // one download instead of twenty
       try { fs.rmSync(zip, { force: true }); } catch {}
       const z = spawn("zip", ["-j", "-q", zip, ...files]);
       const ok = await new Promise(r => { z.on("exit", c => r(c === 0)); z.on("error", () => r(false)); });
       return ok ? [zip, ...files] : files;
     }
-    const total = Math.ceil((info.total + 1) * fps), out = path.join(dir, "ai-bti.mp4");
+    const total = Math.ceil((info.total + 1) * fps), out = path.join(dir, "ai-annual-report.mp4");
     const music = bgm === null ? null : (bgm || path.join(HERE, "assets", "bgm-ticking-meadow.m4a"));
     const useBgm = music && fs.existsSync(music), dur = (total / fps).toFixed(2);
     const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-i", "-",

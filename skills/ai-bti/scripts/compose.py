@@ -24,7 +24,7 @@ ACT = {
     "first_met": 0, "agents": 1, "capsule": 2,
     "catchphrase": 10, "minimal": 11, "boss": 12, "nickname": 13, "reply_speed": 14, "left_on_read": 15,
     "handsfree": 16, "error_feeder": 17, "regret": 18, "cheer": 19, "words": 20, "loop": 21, "nag": 22, "duel": 23, "keyword": 24,
-    "reread": 30, "receipt": 31, "power": 32, "overtime": 33, "rank": 34, "claude_ban": 35,
+    "weird": 25, "reread": 30, "receipt": 31, "power": 32, "overtime": 33, "rank": 34, "claude_ban": 35,
     "night": 40, "day_night": 41, "sleep": 42, "marathon": 43, "replay": 44, "meltdown": 45, "rage_hour": 46, "trio": 47, "farewell": 48,
     "wall": 50, "top_project": 51, "one_night": 52, "hopping": 53, "graveyard": 54, "dig": 55, "first_pr": 56,
     "letter": 60, "reveal": 70, "summary": 71,
@@ -57,20 +57,32 @@ def main():
     ap.add_argument("--pages", default=None, help="comma list of page kinds, in order (default: skeleton + top --picks by surprise score)")
     ap.add_argument("--extra", default=None, help="spare pages to add on top of the picks, e.g. keyword,calendar")
     ap.add_argument("--picks", type=int, default=6, help="how many surprise pages to pick by score (default 6)")
+    ap.add_argument("--weird", type=int, help="use the Nth weird_candidates quote (1-based), 0 to skip, default: automatic")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     S = json.load(open(os.path.join(out, "stats.json")))
     V = json.load(open(os.path.join(out, "visuals.json"))) if os.path.exists(os.path.join(out, "visuals.json")) else {"projects": {}}
     vpath = a.verdicts or os.path.join(out, "verdicts.json")
     verdicts = json.load(open(vpath)) if os.path.exists(vpath) else {}
-    types = parse_types(os.path.join(HERE, "..", "references", "types.md"))
+    personas_by_code = load_personas(os.path.join(HERE, "..", "references", "personas.json"))
 
     cov, H, B, X = S["coverage"], S["hard"], S["behavior"], S.get("surprises", {})
     HB = S.get("habits", {})
     score = {h["kind"]: h["score"] for h in S.get("highlights", [])}
     ann = S.get("annualized") or {}
-    code = S["ai_bti"]["type"]
-    tname, tverdict, ai_review, partner = types.get(code, (code, "", "", ""))
+    P_ = S["persona"]
+    code = P_.get("code") or P_.get("type") or "SSSI"
+    fb = personas_by_code.get(code, {})
+    pillars = P_.get("pillars") or fb.get("pillars") or list(code[:4])
+    tname = P_.get("name") or fb.get("name") or code
+    tquote = P_.get("quote") or fb.get("quote") or ""
+    tverdict = P_.get("verdict") or fb.get("verdict") or ""
+    ai_review = P_.get("ai_review") or fb.get("ai_review") or ""
+    partner = P_.get("partner") or fb.get("partner") or ""
+    pimage = P_.get("image") or fb.get("image") or ""
+    preason = P_.get("reason") or ""
+    is_hidden = bool(P_.get("is_hidden"))
+    overridden_from = P_.get("overridden_from")
     vis = V["projects"]
     pages = []
 
@@ -227,6 +239,21 @@ def main():
             {"s": "b", "t": f"{{{{{k['top'][0]['messages']}}}}} 条消息里都有它"},
             {"s": "q", "t": k["example"]["text"] if k.get("example") else ""},
         ], words=k["top"])
+    # Only the winning quote enters the story, never the shortlist.
+    weird = X.get("weird")
+    if a.weird is not None:
+        candidates = S.get("weird_candidates", [])
+        if not 0 <= a.weird <= len(candidates):
+            ap.error(f"--weird must be between 0 and {len(candidates)}")
+        weird = candidates[a.weird - 1] if a.weird else None
+    if weird:
+        score["weird"] = weird["score"]
+        page("weird", "ember", [
+            {"s": "k", "t": f"{md(weird['date'])} · {weird['time']}"},
+            {"s": "h", "t": "年度最离谱请求"},
+            {"s": "q", "t": weird["text"]},
+            {"s": "n", "t": weird["note"]},
+        ])
     # --- 心软的一面 ---
     if X.get("soft_side"):
         s = X["soft_side"]
@@ -662,28 +689,34 @@ def main():
     page("letter", "aurora", [{"s": "k", "t": "最后，你的 AI 们有话要说"}] + [{"s": "b", "t": t} for t in letter[:5]], sign="—— 陪你走过这一年的 AI 们")
 
     # --- 揭晓 ---
-    badges = S["ai_bti"].get("badges") or []
-    hidden_persona = S["ai_bti"].get("hidden_persona")
-    hidden_personas = S["ai_bti"].get("hidden_personas") or []
+    badges = S["persona"].get("badges") or []
+    hidden_persona = S["persona"].get("hidden_persona")
+    hidden_personas = S["persona"].get("hidden_personas") or []
     axes = [{"letter": x["letter"], "title": x["title"], "name": x["name"], "score": x["score_toward_second_pole"],
              "left": x["poles"][0]["letter"], "left_title": x["poles"][0]["title"],
              "left_word": x["poles"][0].get("word", ""), "left_gloss": x["poles"][0].get("gloss", ""),
              "right": x["poles"][1]["letter"], "right_title": x["poles"][1]["title"],
              "right_word": x["poles"][1].get("word", ""), "right_gloss": x["poles"][1].get("gloss", ""),
-             "borderline": x["borderline"], "evidence": evidence_line(x, S)} for x in S["ai_bti"]["axes"]]
-    page("reveal", "aurora", [{"s": "k", "t": "铁证如山 · 法庭宣判"}, {"s": "h", "t": "你的 AI-BTI 是"}],
-         code=code, name=tname, verdict=tverdict, ai_review=ai_review, partner=partner,
+             "borderline": x["borderline"], "evidence": evidence_line(x, S)} for x in S["persona"]["axes"]]
+    page("reveal", "aurora", [{"s": "k", "t": "最后的彩蛋 · 铁证如山"}, {"s": "h", "t": "你的 AI-BTI 是"}],
+         code=code, pillars=pillars, name=tname, quote=tquote, verdict=tverdict,
+         ai_review=ai_review, partner=partner, image=pimage, reason=preason,
+         is_hidden=is_hidden, overridden_from=overridden_from,
          badges=badges, hidden_persona=hidden_persona, hidden_personas=hidden_personas,
-         trauma=S["ai_bti"].get("trauma_index"), axes=axes)
+         trauma=S["persona"].get("trauma_index"), axes=axes)
     # --- 总结卡 ---
-    page("summary", "aurora", [{"s": "k", "t": f"AI-BTI {cov['last'][:4]}"}], code=code, name=tname, verdict=tverdict,
-         ai_review=ai_review, partner=partner, badges=badges, hidden_persona=hidden_persona,
-         hidden_personas=hidden_personas, axes=axes,
+    page("summary", "aurora", [{"s": "k", "t": f"{cov['last'][:4]} 年度 AI 报告"}],
+         code=code, pillars=pillars, name=tname, quote=tquote, verdict=tverdict,
+         ai_review=ai_review, partner=partner, image=pimage, reason=preason,
+         is_hidden=is_hidden, overridden_from=overridden_from,
+         badges=badges, hidden_persona=hidden_persona, hidden_personas=hidden_personas, axes=axes,
          stats=card_tiles(S, score),
          cover=(vis.get(tp["name"]) or [{}])[0].get("file") if tp else None)
 
     have = {p["kind"] for p in pages}
     auto_skeleton = list(SKELETON)
+    if "weird" in have:
+        auto_skeleton.append("weird")
     if cb and cb.get("ban_count", 0) >= 1 and "claude_ban" in have:
         auto_skeleton.append("claude_ban")
     if a.pages:
@@ -698,9 +731,9 @@ def main():
     for i, p in enumerate(pages):
         p["id"] = f"{i:02d}-{p['kind']}"
         p["lines"] = [l for l in p["lines"] if l.get("t")]
-    story = {"brand": f"AI-BTI {cov['last'][:4]}", "subtitle": "你的年度赛博人格报告", "span_days": cov["span_days"],
+    story = {"brand": f"{cov['last'][:4]} 年度 AI 报告", "subtitle": "这一年你和 AI 的习惯、深夜、账单和名场面，结尾藏着一枚人格彩蛋", "span_days": cov["span_days"],
              "partial_year": cov["partial_year"], "range": [cov["first"][:10], cov["last"][:10]], "privacy": "全部在本机生成 · 已脱敏 · 没有上传任何数据",
-             "bgm": "assets/bgm-ticking-meadow.m4a", "letters": list(code), "pages": pages}
+             "bgm": "assets/bgm-ticking-meadow.m4a", "letters": pillars, "pages": pages}
     json.dump(story, open(os.path.join(out, "story.json"), "w"), ensure_ascii=False, indent=1)
     print(f"wrote {os.path.join(out, 'story.json')}: {len(pages)} pages: " + " ".join(p["kind"] for p in pages))
 
@@ -805,28 +838,22 @@ def evidence_line(ax, S):
     if k == "landing":
         return f"{e['human_sessions']} 次对话，{e['sessions_that_changed_files']} 次真动了代码"
     if k == "temper":
-        return f"礼貌词 {e['polite_words']} 次，暴躁词 {e['rage_words']} 次，打断 AI {e['interrupts']} 次"
+        extra = f"（含真粗口 {e['profanity_words']} 次）" if e.get("profanity_words") else ""
+        return f"礼貌词 {e['polite_words']} 次，暴躁词 {e['rage_words']} 次{extra}，打断 AI {e['interrupts']} 次"
     if k == "clock":
         return f"{e['late_22_24']} 句发在 22 点后，{e['night_00_05']} 句在凌晨"
     if k == "focus":
         return f"{round(e['top_project_share'] * 100)}% 的话都说给了同一个项目"
+    if k == "agency":
+        return f"极简短句占 {round(e['short_share'] * 100)}%，每句平均驱使 {e['tools_per_prompt']} 次工具"
     return ""
 
 
-def parse_types(path):
-    """references/types.md rows like: | BPMF | 凌晨老匠人 | 判词 | AI 离职锐评 | 最佳搭子 |"""
-    out = {}
+def load_personas(path):
     if not os.path.exists(path):
-        return out
-    for line in open(path):
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 3 and len(cells[0]) == 4 and cells[0].isalpha() and cells[0].isupper():
-            name = cells[1].strip("*")
-            verdict = cells[2]
-            ai_review = cells[3] if len(cells) >= 4 else ""
-            partner = cells[4] if len(cells) >= 5 else ""
-            out[cells[0]] = (name, verdict, ai_review, partner)
-    return out
+        return {}
+    data = json.load(open(path))
+    return {p["code"]: p for p in data.get("personas", [])}
 
 
 if __name__ == "__main__":
